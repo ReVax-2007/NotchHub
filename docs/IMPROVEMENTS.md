@@ -40,7 +40,7 @@ Add `.github/workflows/test.yml`: on every push and pull request, run `scripts/t
 ### B3. Tagged releases (M) — done; signing and notarization wait on B1
 A workflow that runs on a `v*` tag: build, sign, notarize (using repository secrets for the certificate and a notary API key), and attach the DMG to a GitHub Release. Read the version from the tag instead of `Info.plist`.
 
-### B4. Automatic updates with Sparkle (M)
+### B4. Automatic updates with Sparkle (M) — skipped for now (2 December)
 Add Sparkle 2 as a Swift package. Sign the appcast with an EdDSA key, and host it on GitHub Releases or Pages. That needs the repository or the appcast to be public, or a token, so decide that first. Without it, every update means downloading a new DMG.
 
 ### B5. Universal build (S, needs full Xcode)
