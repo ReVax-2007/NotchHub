@@ -37,27 +37,46 @@ enum AntigravityStatusParser {
 /// Antigravity keeps no quota on disk; its bundled language server answers `GetUserStatus` on a
 /// random localhost port, guarded by a CSRF token passed on its command line. Both are read from
 /// the running process, and the request never leaves 127.0.0.1.
-struct AntigravityUsageProvider: UsageProvider {
+actor AntigravityUsageProvider: UsageProvider {
+    private struct Server { let pid: Int32; let token: String; let port: Int }
+    /// Found once per language server process: `ps` and `lsof` run again only when it restarts.
+    private var server: Server?
+
     func fetch(now: Date) async -> ProviderUsage {
         var usage = ProviderUsage(id: "antigravity", name: "Antigravity")
-        guard let server = Self.findLanguageServer() else {
+        if let cached = server, kill(cached.pid, 0) == 0,
+           let status = await Self.status(port: cached.port, token: cached.token) {
+            return Self.fill(usage, with: status)
+        }
+        server = nil
+        guard let found = await Self.findLanguageServer() else {
             usage.state = .unavailable("Antigravity isn't running")
             return usage
         }
-        for port in Self.listeningPorts(pid: server.pid) {
-            guard let data = await Self.requestStatus(port: port, token: server.token),
-                  let status = try? AntigravityStatusParser.parse(data) else { continue }
-            usage.windows = status.windows
-            usage.subtitle = status.plan.map { "\($0) plan" } ?? ""
-            if status.windows.isEmpty { usage.state = .unavailable("No model quotas reported") }
-            return usage
+        for port in await Self.listeningPorts(pid: found.pid) {
+            guard let status = await Self.status(port: port, token: found.token) else { continue }
+            server = Server(pid: found.pid, token: found.token, port: port)
+            return Self.fill(usage, with: status)
         }
         usage.state = .unavailable("Antigravity's language server didn't answer")
         return usage
     }
 
-    private static func findLanguageServer() -> (pid: Int32, token: String)? {
-        guard let out = Shell.run("/bin/ps", ["-axww", "-o", "pid=,command="]) else { return nil }
+    private static func status(port: Int, token: String) async -> AntigravityStatusParser.Status? {
+        guard let data = await requestStatus(port: port, token: token) else { return nil }
+        return try? AntigravityStatusParser.parse(data)
+    }
+
+    private static func fill(_ usage: ProviderUsage, with status: AntigravityStatusParser.Status) -> ProviderUsage {
+        var usage = usage
+        usage.windows = status.windows
+        usage.subtitle = status.plan.map { "\($0) plan" } ?? ""
+        if status.windows.isEmpty { usage.state = .unavailable("No model quotas reported") }
+        return usage
+    }
+
+    private static func findLanguageServer() async -> (pid: Int32, token: String)? {
+        guard let out = await Shell.run("/bin/ps", ["-axww", "-o", "pid=,command="]) else { return nil }
         for line in out.split(separator: "\n") where line.contains("language_server") && line.contains("antigravity") {
             let parts = line.split(separator: " ")
             guard let pid = parts.first.flatMap({ Int32($0) }),
@@ -67,8 +86,8 @@ struct AntigravityUsageProvider: UsageProvider {
         return nil
     }
 
-    private static func listeningPorts(pid: Int32) -> [Int] {
-        guard let out = Shell.run("/usr/sbin/lsof", ["-nP", "-a", "-p", "\(pid)", "-iTCP", "-sTCP:LISTEN", "-Fn"]) else { return [] }
+    private static func listeningPorts(pid: Int32) async -> [Int] {
+        guard let out = await Shell.run("/usr/sbin/lsof", ["-nP", "-a", "-p", "\(pid)", "-iTCP", "-sTCP:LISTEN", "-Fn"]) else { return [] }
         return out.split(separator: "\n").compactMap { line in
             guard line.hasPrefix("n127.0.0.1:") || line.hasPrefix("n[::1]:") || line.hasPrefix("n*:") else { return nil }
             return line.split(separator: ":").last.flatMap { Int($0) }
@@ -104,8 +123,15 @@ final class LoopbackSession: NSObject, URLSessionDelegate, @unchecked Sendable {
 }
 
 enum Shell {
-    /// Runs a tool with fixed arguments (no shell) and returns stdout.
-    static func run(_ path: String, _ args: [String]) -> String? {
+    /// Runs a tool with fixed arguments (no shell) and returns stdout. The wait happens on a GCD
+    /// thread, not one of Swift concurrency's few shared threads.
+    static func run(_ path: String, _ args: [String]) async -> String? {
+        await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .utility).async { done.resume(returning: runBlocking(path, args)) }
+        }
+    }
+
+    private static func runBlocking(_ path: String, _ args: [String]) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = args

@@ -91,7 +91,7 @@ private struct ProviderCard: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 0) {
-                    ForEach(usage.windows.prefix(2)) { window in
+                    ForEach(usage.windows.prefix(2).map { $0.displayed(at: context.date) }) { window in
                         VStack(spacing: 4) {
                             UsageRing(fraction: window.usedFraction)
                             Text(window.label).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.85))
@@ -104,7 +104,7 @@ private struct ProviderCard: View {
                         .help(window.detail)
                     }
                 }
-                ForEach(usage.windows.dropFirst(2).prefix(2)) { window in
+                ForEach(usage.windows.dropFirst(2).prefix(2).map { $0.displayed(at: context.date) }) { window in
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
                             Text(window.label).lineLimit(1)

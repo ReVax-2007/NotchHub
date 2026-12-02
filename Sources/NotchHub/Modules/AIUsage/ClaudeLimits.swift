@@ -88,41 +88,91 @@ enum ClaudeCredentials {
     }
 }
 
+/// When to ask Anthropic again and which answer to show. Only successes are kept: a failed
+/// request leaves the last good answer on screen for a while instead of replacing it.
+struct LimitsSchedule {
+    static let reuseFor: TimeInterval = 5 * 60
+    /// How long a good answer may stand in while requests fail.
+    static let keepFor: TimeInterval = 30 * 60
+
+    enum Outcome: Equatable {
+        case success([UsageWindow])
+        /// Offline, timed out, or still waiting for keychain access: try again on the next refresh.
+        case transient
+        /// Anthropic answered with an error (rate limited, signed out): wait the usual interval.
+        case rejected
+    }
+
+    private(set) var lastGood: (date: Date, windows: [UsageWindow])?
+    private var nextAttempt = Date.distantPast
+
+    func isDue(_ now: Date) -> Bool { now >= nextAttempt }
+
+    mutating func record(_ outcome: Outcome, at now: Date) {
+        switch outcome {
+        case .success(let windows):
+            lastGood = (now, windows)
+            nextAttempt = now + Self.reuseFor
+        case .transient: nextAttempt = now
+        case .rejected: nextAttempt = now + Self.reuseFor
+        }
+    }
+
+    func current(_ now: Date) -> (date: Date, windows: [UsageWindow])? {
+        guard let lastGood, now.timeIntervalSince(lastGood.date) < Self.keepFor else { return nil }
+        return lastGood
+    }
+}
+
 /// Asks Anthropic for the signed-in account's limits, at most every five minutes.
 actor ClaudeLimitsClient {
     static let log = Logger(subsystem: "dev.notchhub.NotchHub", category: "limits")
     private static let endpoint = URL(string: "https://api.anthropic.com/api/oauth/usage")!
-    private static let reuseFor: TimeInterval = 5 * 60
 
     private var token: String?
-    private var last: (date: Date, windows: [UsageWindow]?)?
+    private var schedule = LimitsSchedule()
+    /// The keychain read in progress. It blocks until macOS's prompt is answered, which can take
+    /// hours, so it runs on its own thread and refreshes don't wait for it.
+    private var credentialRead: Task<Result<[Data], ClaudeCredentials.Failure>, Never>?
     private let session = URLSession(configuration: .ephemeral)
 
-    /// Nil when turned off, declined, signed out or unreachable: the caller falls back to its estimate.
-    func limits(now: Date) async -> [UsageWindow]? {
+    /// The latest good answer and when it came. Nil when turned off, declined, signed out, or
+    /// failing for longer than `LimitsSchedule.keepFor`: the caller falls back to its estimate.
+    func limits(now: Date) async -> (date: Date, windows: [UsageWindow])? {
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: SettingsKey.claudeServerLimits) as? Bool ?? true,
               !defaults.bool(forKey: SettingsKey.claudeKeychainDenied) else { return nil }
-        if let last, now.timeIntervalSince(last.date) < Self.reuseFor { return last.windows }
-
-        let windows = await fetch(now: now)
-        last = (now, windows)
-        return windows
+        if schedule.isDue(now) {
+            schedule.record(await fetch(now: now), at: now)
+        }
+        return schedule.current(now)
     }
 
-    private func fetch(now: Date) async -> [UsageWindow]? {
+    private func fetch(now: Date) async -> LimitsSchedule.Outcome {
         if token == nil {
-            switch ClaudeCredentials.stored() {
+            let read = credentialRead ?? Task {
+                await withCheckedContinuation { done in
+                    DispatchQueue.global(qos: .utility).async { done.resume(returning: ClaudeCredentials.stored()) }
+                }
+            }
+            credentialRead = read
+            guard let result = await Waiting.value(of: read, timeout: .seconds(2)) else {
+                Self.log.notice("waiting for keychain access")
+                return .transient
+            }
+            credentialRead = nil
+            switch result {
             case .success(let credentials):
                 token = ClaudeCredentials.token(from: credentials, now: now)
                 if token == nil { Self.log.notice("no unexpired token in \(credentials.count, privacy: .public) keychain copies") }
             case .failure(.denied):
                 UserDefaults.standard.set(true, forKey: SettingsKey.claudeKeychainDenied)
-                return nil
-            case .failure(.unavailable): return nil
+                return .rejected
+            case .failure(.unavailable): return .transient
             }
         }
-        guard let token else { return nil }
+        // An expired token is renewed by Claude Code, not by NotchHub: read the keychain again later.
+        guard let token else { return .rejected }
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 10)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
@@ -133,11 +183,27 @@ actor ClaudeLimitsClient {
             (data, status) = (body, (response as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
             Self.log.notice("usage request failed: \(error.localizedDescription, privacy: .public)")
-            return nil
+            return .transient
         }
         Self.log.notice("usage request answered \(status, privacy: .public)")
-        if status != 200 { Self.log.notice("usage error body: \(String(decoding: data.prefix(300), as: UTF8.self), privacy: .public)") }
-        if status == 401 { self.token = nil }  // expired or rotated: read the keychain again next time
-        return status == 200 ? ClaudeLimitsParser.windows(from: data) : nil
+        guard status == 200 else {
+            Self.log.notice("usage error body: \(String(decoding: data.prefix(300), as: UTF8.self), privacy: .public)")
+            if status == 401 { self.token = nil }  // expired or rotated: read the keychain again next time
+            return .rejected
+        }
+        return ClaudeLimitsParser.windows(from: data).map { .success($0) } ?? .rejected
+    }
+}
+
+enum Waiting {
+    /// The task's result if it finishes within `timeout`, else nil. The task keeps running either
+    /// way, so a later call can pick up its result.
+    static func value<T: Sendable>(of task: Task<T, Never>, timeout: Duration) async -> T? {
+        let claimed = OSAllocatedUnfairLock(initialState: false)
+        func claim() -> Bool { claimed.withLock { done in defer { done = true }; return !done } }
+        return await withCheckedContinuation { (result: CheckedContinuation<T?, Never>) in
+            Task { let value = await task.value; if claim() { result.resume(returning: value) } }
+            Task { try? await Task.sleep(for: timeout); if claim() { result.resume(returning: nil) } }
+        }
     }
 }

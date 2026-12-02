@@ -90,9 +90,12 @@ actor ClaudeUsageProvider: UsageProvider {
         let files = recentTranscripts(since: now - Self.weekLength - 3600)
         usage.isActive = files.contains { now.timeIntervalSince($0.modified) < 120 }
         // The account's real limits when Anthropic answers; otherwise the estimate below.
-        if let windows = await limits.limits(now: now) {
-            usage.windows = windows
-            usage.subtitle = "Your plan's limits"
+        if let answer = await limits.limits(now: now) {
+            usage.windows = answer.windows
+            // Older than one refresh cycle means the latest requests failed.
+            let stale = now.timeIntervalSince(answer.date) > LimitsSchedule.reuseFor + 60
+            usage.subtitle = stale ? "Your plan's limits, as of \(answer.date.formatted(date: .omitted, time: .shortened))"
+                                   : "Your plan's limits"
             return usage
         }
         guard !files.isEmpty else {

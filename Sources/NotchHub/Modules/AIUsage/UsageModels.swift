@@ -8,6 +8,13 @@ struct UsageWindow: Equatable, Identifiable {
     let usedFraction: Double?
     let resetsAt: Date?
     var detail: String = ""
+
+    /// How the window reads at `now`: once its reset time has passed, its usage is back to zero
+    /// even before the next refresh brings new numbers.
+    func displayed(at now: Date) -> UsageWindow {
+        guard let resetsAt, resetsAt <= now else { return self }
+        return UsageWindow(label: label, usedFraction: usedFraction == nil ? nil : 0, resetsAt: nil, detail: "Reset")
+    }
 }
 
 enum ProviderState: Equatable {

@@ -4,11 +4,15 @@ import Observation
 @MainActor @Observable
 final class AIUsageService {
     private(set) var usages: [ProviderUsage]
-    private(set) var isRefreshing = false
     private(set) var lastRefresh: Date?
+    /// Providers whose fetch hasn't returned. Each provider refreshes on its own, so one stuck
+    /// provider (a keychain prompt, a slow server) never holds up the others.
+    private var inFlight: Set<Int> = []
+    var isRefreshing: Bool { !inFlight.isEmpty }
 
     private let providers: [any UsageProvider]
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var resetRefresh: Timer?
 
     init(providers: [any UsageProvider] = [ClaudeUsageProvider(), CodexUsageProvider(), AntigravityUsageProvider()]) {
         self.providers = providers
@@ -27,22 +31,26 @@ final class AIUsageService {
     }
 
     func refresh() {
-        guard !isRefreshing else { return }
-        isRefreshing = true
-        let providers = providers
-        Task {
-            let now = Date()
-            let results = await withTaskGroup(of: (Int, ProviderUsage).self) { group in
-                for (i, p) in providers.enumerated() {
-                    group.addTask { (i, await p.fetch(now: now)) }
-                }
-                var out: [(Int, ProviderUsage)] = []
-                for await r in group { out.append(r) }
-                return out.sorted { $0.0 < $1.0 }.map(\.1)
+        let now = Date()
+        for (index, provider) in providers.enumerated() where inFlight.insert(index).inserted {
+            Task {
+                let result = await provider.fetch(now: now)
+                if usages.indices.contains(index) { usages[index] = result }
+                inFlight.remove(index)
+                lastRefresh = now
+                scheduleResetRefresh()
             }
-            usages = results
-            lastRefresh = now
-            isRefreshing = false
+        }
+    }
+
+    /// Refreshes again just after the next window resets, rather than up to a minute later.
+    private func scheduleResetRefresh() {
+        let now = Date()
+        guard let next = usages.flatMap(\.windows).compactMap(\.resetsAt).filter({ $0 > now }).min(),
+              next.timeIntervalSince(now) < 60 else { return }
+        resetRefresh?.invalidate()
+        resetRefresh = Timer.scheduledTimer(withTimeInterval: next.timeIntervalSince(now) + 2, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
         }
     }
 

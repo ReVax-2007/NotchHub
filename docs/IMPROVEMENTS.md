@@ -3,7 +3,7 @@
 Round 3, reviewed 2 December 2026 against `main` at the first commit. Earlier rounds are done.
 Each item gives the problem, where it is, the fix, and a size: **S** (under an hour), **M** (a few hours), **L** (a day or more).
 
-## A. Bugs found in this review
+## A. Bugs found in this review (fixed 2 December, with tests)
 
 ### A1. A pending keychain prompt freezes the whole AI tab (M)
 `ClaudeLimitsClient.fetch` calls `SecItemCopyMatching`, which blocks until the prompt is answered (`Modules/AIUsage/ClaudeLimits.swift:115`). `AIUsageService.refresh` waits for every provider in one task group (`AIUsageService.swift:35`) and ignores new refreshes while one is running. So while the prompt is up, which after a rebuild can be hours, Codex and Antigravity stop updating too and the refresh button does nothing.
