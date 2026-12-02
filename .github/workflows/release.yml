@@ -20,7 +20,7 @@ jobs:
     env:
       HAS_CERT: ${{ secrets.DEVELOPER_ID_P12 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Import signing certificate
         if: env.HAS_CERT == 'true'
         env:
@@ -45,7 +45,7 @@ jobs:
         run: |
           case "$GITHUB_REF" in refs/tags/v*) export VERSION="${GITHUB_REF_NAME#v}" ;; esac
           scripts/release.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: NotchHub-dmg
           path: dist/*.dmg
