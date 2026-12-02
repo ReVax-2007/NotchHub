@@ -1,0 +1,7 @@
+# Keeps the workflow actions current. Add a "swift" entry once the package has dependencies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

@@ -1,0 +1,26 @@
+# Tests and a release build on every push to main and every pull request that touches code.
+# macOS runners count 10x against private-repo minutes, so docs-only changes skip this.
+name: Test
+on:
+  push:
+    branches: [main]
+    paths: ["Sources/**", "Tests/**", "Package.swift", "Resources/**", "scripts/**", ".github/workflows/test.yml"]
+  pull_request:
+    paths: ["Sources/**", "Tests/**", "Package.swift", "Resources/**", "scripts/**", ".github/workflows/test.yml"]
+  workflow_dispatch:
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - name: Unit tests
+        run: scripts/test.sh
+      - name: Release build
+        run: INSTALL=0 scripts/bundle.sh
