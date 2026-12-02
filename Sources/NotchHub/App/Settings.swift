@@ -19,6 +19,8 @@ enum SettingsKey {
     static let claudeKeychainDenied = "claudeKeychainDenied"
     /// The setup checklist opens by itself once, on first launch.
     static let setupShown = "setupShown"
+    /// Notify at 80% and 95% of a real limit window.
+    static let limitNotifications = "limitNotifications"
 }
 
 enum UsageSettings {

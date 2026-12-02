@@ -104,6 +104,52 @@ final class AppShelfStore {
         NSSharingService(named: .sendViaAirDrop)?.perform(withItems: urls)
     }
 
+    func copyPaths(_ urls: [URL]) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(urls.map(\.path).joined(separator: "\n"), forType: .string)
+    }
+
+    /// Zips the files next to the first one, the way Finder's Compress does, and puts the archive
+    /// on the shelf.
+    func compress(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let archive = Self.archiveURL(for: urls) { FileManager.default.fileExists(atPath: $0.path) }
+        Task {
+            guard await Self.zip(urls, to: archive) else { return }
+            addFiles([archive])
+            NSWorkspace.shared.activateFileViewerSelecting([archive])
+        }
+    }
+
+    /// "Report.pdf" → "Report.zip", several files → "Archive.zip", then "Archive 2.zip" and so on
+    /// when that name is taken.
+    static func archiveURL(for urls: [URL], exists: (URL) -> Bool) -> URL {
+        let folder = urls[0].deletingLastPathComponent()
+        let base = urls.count == 1 ? urls[0].deletingPathExtension().lastPathComponent : "Archive"
+        var candidate = folder.appending(path: "\(base).zip")
+        var n = 2
+        while exists(candidate) {
+            candidate = folder.appending(path: "\(base) \(n).zip")
+            n += 1
+        }
+        return candidate
+    }
+
+    private static func zip(_ urls: [URL], to archive: URL) async -> Bool {
+        if urls.count == 1 {
+            return await Shell.status("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", urls[0].path, archive.path]) == 0
+        }
+        // ditto takes one source: gather the files (APFS clones, so no real copying) in a folder
+        // and zip its contents, which puts them at the top of the archive as Finder does.
+        let staging = FileManager.default.temporaryDirectory.appending(path: "NotchHub-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: staging) }
+        do {
+            try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+            for url in urls { try FileManager.default.copyItem(at: url, to: staging.appending(path: url.lastPathComponent)) }
+        } catch { return false }
+        return await Shell.status("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", staging.path, archive.path]) == 0
+    }
+
     /// Points shelf entries at where their files are now; drops ones that were deleted.
     func followMovedFiles() {
         var changed = false

@@ -101,6 +101,7 @@ struct Waveform: View {
 private struct ClipboardCard: View {
     @Environment(ClipboardService.self) private var clipboard
     @State private var showNotes = false
+    @State private var query = ""
 
     var body: some View {
         @Bindable var clipboard = clipboard
@@ -121,12 +122,23 @@ private struct ClipboardCard: View {
                                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.3)).padding(.leading, 5).allowsHitTesting(false)
                             }
                         }
-                } else if clipboard.entries.isEmpty {
+                } else if clipboard.entries.isEmpty && clipboard.pinned.isEmpty {
                     EmptyStateLabel(symbol: "doc.on.clipboard", text: "Copied text and images show up here")
                 } else {
+                    HStack(spacing: 5) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
+                        TextField("Search clipboard", text: $query).textFieldStyle(.plain).font(.system(size: 11))
+                    }
+                    .padding(.horizontal, 8).frame(height: 22)
+                    .background(Capsule().fill(Color.white.opacity(0.06)))
+                    let found = clipboard.search(query)
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 4) {
-                            ForEach(clipboard.entries) { ClipRow(entry: $0) }
+                            ForEach(found.pinned) { ClipRow(entry: $0, isPinned: true) }
+                            ForEach(found.recent) { ClipRow(entry: $0, isPinned: false) }
+                            if found.pinned.isEmpty && found.recent.isEmpty {
+                                Text("Nothing matches").font(.system(size: 11)).foregroundStyle(.white.opacity(0.4)).padding(.top, 6)
+                            }
                         }
                     }
                 }
@@ -137,6 +149,7 @@ private struct ClipboardCard: View {
 
 private struct ClipRow: View {
     let entry: ClipEntry
+    let isPinned: Bool
     @Environment(ClipboardService.self) private var clipboard
     @State private var hovering = false
 
@@ -164,7 +177,20 @@ private struct ClipRow: View {
         .buttonStyle(PressScaleStyle())
         .onHover { hovering = $0 }
         .help("Copy again")
-        .contextMenu { Button("Remove") { clipboard.remove(entry) } }
+        .overlay(alignment: .topTrailing) {
+            if isPinned {
+                Image(systemName: "pin.fill").font(.system(size: 7)).foregroundStyle(.white.opacity(0.45)).padding(4)
+                    .accessibilityLabel("Pinned")
+            }
+        }
+        .contextMenu {
+            if isPinned {
+                Button("Unpin") { clipboard.unpin(entry) }
+            } else {
+                if ClipPins.canPin(entry.content) { Button("Pin") { clipboard.pin(entry) } }
+                Button("Remove") { clipboard.remove(entry) }
+            }
+        }
     }
 }
 

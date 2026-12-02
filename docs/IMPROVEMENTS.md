@@ -63,7 +63,7 @@ If the user deletes the app, Claude Code keeps calling a hook that no longer exi
 ### C4. Settings as a SwiftUI `Settings` scene (S) — done differently: tabs in the existing window, frame remembered, ⌘, from the open tray. A real `Settings` scene needs the SwiftUI `App` lifecycle, which `main.swift`'s hook relay and `AppDelegate` don't use.
 Replace the hand-built `NSWindow` (`AppDelegate.showSettings`) with SwiftUI's `Settings` scene. This gives tabs, ⌘, and window position memory, and moves General, Notch, Claude Code and Alerts into tabs.
 
-## D. Features
+## D. Features (done 2 December)
 
 ### D1. Notifications when a limit is close (S)
 Post a notification at 80% and 95% of any window, once per window. The data is already there in `attentionItems`.
@@ -71,13 +71,13 @@ Post a notification at 80% and 95% of any window, once per window. The data is a
 ### D2. Usage history sparkline (M)
 Keep the last 7 days of the percentages NotchHub has seen (a small JSON file in Application Support) and draw a sparkline under each ring. That shows whether you're on pace for the week.
 
-### D3. Codex and Gemini alerts (M)
+### D3. Codex and Gemini alerts (M) — Codex done (Settings → Alerts); Antigravity has no hook to use
 The alert system only covers Claude Code. Codex CLI has a `notify` command in `~/.codex/config.toml`. Point it at the same `--agent-hook` relay so a finished Codex turn shows a check too.
 
 ### D4. Menu bar profiles (M)
 Save sets of placements, for example "Presenting", which tucks everything except the clock and battery. Switch between them from the tray or a shortcut. The moves are reliable now, so this is mostly storage and UI.
 
-### D5. Shelf drop actions (M)
+### D5. Shelf drop actions (M) — AirDrop was already there; added Compress and Copy Path
 Files dropped on the shelf could go to AirDrop, be compressed, or be copied as a path. Use `NSSharingService` for AirDrop.
 
 ### D6. Clipboard ring search and pinning (S)

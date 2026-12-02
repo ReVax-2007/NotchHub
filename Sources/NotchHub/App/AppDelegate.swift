@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         services.start()
         AgentHookInstaller.repairIfStale()
+        CodexNotifyInstaller.repairIfStale()
         rebuildNotches()
         syncHotKey()
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in

@@ -122,6 +122,7 @@ actor ClaudeUsageProvider: UsageProvider {
                         detail: "\(ByteFormat.tokens(week?.tokens ?? 0)) of \(budgets.weekly > 0 ? ByteFormat.tokens(budgets.weekly) : "—")"),
         ]
         usage.subtitle = budgets.session > 0 ? "Token budget" : "vs. your peak session"
+        usage.isEstimate = true
         usage.isActive = files.contains { now.timeIntervalSince($0.modified) < 120 }
         return usage
     }

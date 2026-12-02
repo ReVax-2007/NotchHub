@@ -82,7 +82,9 @@ final class AgentAlerts {
         // session may be in a tab you aren't looking at.
         if kind == .finished, let bundleID, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID { return }
 
-        let project = info["cwd"].map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Claude Code"
+        let agent = info["agent"] ?? "Claude Code"
+        var project = info["cwd"].map { URL(fileURLWithPath: $0).lastPathComponent } ?? agent
+        if info["agent"] != nil, project != agent { project += " · \(agent)" }
         let message = info["message"].flatMap { $0.isEmpty ? nil : $0 }
             ?? (kind == .finished ? "Finished" : "Waiting for you")
         alerts.removeAll { $0.id == session }
@@ -105,6 +107,15 @@ enum AgentHookRelay {
     static let argument = "--agent-hook"
 
     static func run() -> Never {
+        let args = Array(CommandLine.arguments.dropFirst(2))
+        // Codex's notify: `--agent-hook codex <json>`, nothing on stdin.
+        if args.first == "codex" {
+            if var info = args.last.flatMap(CodexTurnEvent.info(fromJSON:)) {
+                info["bundle"] = ProcessInfo.processInfo.environment["__CFBundleIdentifier"]
+                if let data = try? JSONSerialization.data(withJSONObject: info) { AgentEventSocket.send(data) }
+            }
+            exit(0)
+        }
         let input = FileHandle.standardInput.readDataToEndOfFile()
         let json = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any] ?? [:]
         var info: [String: String] = [:]

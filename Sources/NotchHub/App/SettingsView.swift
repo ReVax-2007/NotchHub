@@ -145,6 +145,7 @@ private struct ClaudeSettings: View {
 
 private struct AlertSettings: View {
     @AppStorage(SettingsKey.agentAlertSound) private var alertSound = true
+    @AppStorage(SettingsKey.limitNotifications) private var limitNotifications = true
     @State private var hooksInstalled = AgentHookInstaller.isInstalled
     @State private var hookError: String?
 
@@ -162,6 +163,13 @@ private struct AlertSettings: View {
                 Text("Shows a bell in the notch when Claude Code needs you and a check when it finishes. Install adds NotchHub's hooks to ~/.claude/settings.json, keeps your other hooks, and saves a backup beside it. If NotchHub is deleted, the hooks do nothing.")
                     .foregroundStyle(.secondary)
             }
+            CodexAlertSection()
+            Section {
+                Toggle("Notify at 80% and 95% of a limit", isOn: $limitNotifications)
+            } footer: {
+                Text("One notification per level for each session, weekly or model window, from your plan's real limits. Estimates don't notify.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .onAppear { hooksInstalled = AgentHookInstaller.isInstalled }
@@ -175,5 +183,35 @@ private struct AlertSettings: View {
             hookError = error.localizedDescription
         }
         hooksInstalled = AgentHookInstaller.isInstalled
+    }
+}
+
+private struct CodexAlertSection: View {
+    @State private var status = CodexNotifyInstaller.status()
+    @State private var error: String?
+
+    var body: some View {
+        Section {
+            LabeledContent("Alerts when a Codex turn finishes") {
+                Button(status == .installed ? "Remove" : "Install") { toggle() }
+            }
+            if let error {
+                Text(error).foregroundStyle(.red)
+            }
+        } footer: {
+            Text("Sets Codex's notify command in ~/.codex/config.toml. Codex allows only one, so an existing command keeps running after NotchHub's, and Remove puts it back. A backup is saved beside the file.")
+                .foregroundStyle(.secondary)
+        }
+        .onAppear { status = CodexNotifyInstaller.status() }
+    }
+
+    private func toggle() {
+        do {
+            try status == .installed ? CodexNotifyInstaller.uninstall() : CodexNotifyInstaller.install()
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+        status = CodexNotifyInstaller.status()
     }
 }

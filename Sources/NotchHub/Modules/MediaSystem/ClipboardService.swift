@@ -35,7 +35,34 @@ final class ClipboardService {
     ]
 
     private(set) var entries: [ClipEntry] = []
+    /// Kept across restarts, above the recent ones and never pushed out. Only what you pin is
+    /// written to disk, and only text and file references (images stay in memory).
+    private(set) var pinned: [ClipEntry]
     var scratchpad = ""
+    @ObservationIgnored private let pinsFile: URL?
+
+    init(pinsFile: URL? = ClipPins.defaultFile) {
+        self.pinsFile = pinsFile
+        pinned = pinsFile.flatMap { try? Data(contentsOf: $0) }.map(ClipPins.decode) ?? []
+    }
+
+    func pin(_ entry: ClipEntry) {
+        guard ClipPins.canPin(entry.content), !pinned.contains(where: { $0.content == entry.content }) else { return }
+        entries.removeAll { $0.id == entry.id }
+        pinned.insert(ClipEntry(content: entry.content, copiedAt: entry.copiedAt), at: 0)
+        savePins()
+    }
+
+    func unpin(_ entry: ClipEntry) {
+        pinned.removeAll { $0.id == entry.id }
+        savePins()
+    }
+
+    private func savePins() {
+        guard let pinsFile else { return }
+        try? FileManager.default.createDirectory(at: pinsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? ClipPins.encode(pinned).write(to: pinsFile, options: .atomic)
+    }
 
     @ObservationIgnored private var lastChangeCount = NSPasteboard.general.changeCount
     @ObservationIgnored private var timer: Timer?
@@ -53,7 +80,7 @@ final class ClipboardService {
         let types = Set((pb.types ?? []).map(\.rawValue))
         guard types.isDisjoint(with: Self.privateTypes) else { return }
 
-        guard let content = Self.content(of: pb) else { return }
+        guard let content = Self.content(of: pb), !pinned.contains(where: { $0.content == content }) else { return }
         entries.removeAll { $0.content == content }
         entries.insert(ClipEntry(content: content, copiedAt: .now), at: 0)
         if entries.count > Self.capacity { entries.removeLast(entries.count - Self.capacity) }
@@ -89,5 +116,54 @@ final class ClipboardService {
 
     func remove(_ entry: ClipEntry) {
         entries.removeAll { $0.id == entry.id }
+    }
+
+    /// Pinned first, then recent, narrowed to those whose text or file names contain `query`.
+    func search(_ query: String) -> (pinned: [ClipEntry], recent: [ClipEntry]) {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return (pinned, entries) }
+        func matches(_ e: ClipEntry) -> Bool {
+            switch e.content {
+            case .text(let s): s.localizedCaseInsensitiveContains(q)
+            case .files(let urls): urls.contains { $0.lastPathComponent.localizedCaseInsensitiveContains(q) }
+            case .image: false
+            }
+        }
+        return (pinned.filter(matches), entries.filter(matches))
+    }
+}
+
+/// The pinned clips file: `[{"text": "…"}, {"files": ["/path", …]}]`.
+enum ClipPins {
+    nonisolated static var defaultFile: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appending(path: "NotchHub/clipboard-pins.json")
+    }
+
+    static func canPin(_ content: ClipEntry.Content) -> Bool {
+        if case .image = content { return false }
+        return true
+    }
+
+    static func encode(_ entries: [ClipEntry]) -> Data {
+        let list: [[String: Any]] = entries.compactMap {
+            switch $0.content {
+            case .text(let s): ["text": s]
+            case .files(let urls): ["files": urls.map(\.path)]
+            case .image: nil
+            }
+        }
+        return (try? JSONSerialization.data(withJSONObject: list)) ?? Data("[]".utf8)
+    }
+
+    static func decode(_ data: Data) -> [ClipEntry] {
+        let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+        return list.compactMap { item in
+            if let text = item["text"] as? String { return ClipEntry(content: .text(text), copiedAt: .now) }
+            if let paths = item["files"] as? [String], !paths.isEmpty {
+                return ClipEntry(content: .files(paths.map { URL(fileURLWithPath: $0) }), copiedAt: .now)
+            }
+            return nil
+        }
     }
 }

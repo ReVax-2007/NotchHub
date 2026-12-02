@@ -74,6 +74,24 @@ Limits:
 
 Debug builds (`CONFIG=debug scripts/bundle.sh`) listen for the `dev.notchhub.debug.menubar` distributed notification, with `"<bundle id>|<press, left, right or always>"`, `"x|<dump, open, hotkey, show, hide or state>"` or `"esc"`, so moves can be tested from a script. Release builds don't include this hook.
 
+## Limit notifications and history
+
+At 80% and again at 95% of any real limit window (Claude's plan limits, Codex, Antigravity), NotchHub posts one notification; the next window starts over. macOS asks once to allow notifications. Turn it off in Settings → Alerts. Estimates never notify.
+
+Each ring has a 7-day sparkline of the percentages NotchHub has seen, one point every ten minutes, saved in `~/Library/Application Support/NotchHub/usage-history.json`. A reset shows as a drop.
+
+## Codex alerts
+
+Settings → Alerts → Install sets Codex's `notify` command in `~/.codex/config.toml`, so a finished Codex turn shows a check in the notch like Claude Code's. Codex runs only one notify command, so an existing one (Codex Computer Use sets one) is kept inside NotchHub's and still runs after it with the same arguments; Remove puts it back exactly. NotchHub refuses to edit a `notify` setting it can't parse safely, and saves a backup beside the file.
+
+## Menu bar layouts
+
+The layers icon in the Menu Bar tab saves the current arrangement under a name ("Presenting") and switches back to it later: each item moves to the section it was in. Items installed since are left alone.
+
+## Shelf and clipboard
+
+Shelf files have AirDrop, Compress (a zip beside the file, added to the shelf) and Copy Path, on each file and for the whole shelf. The clipboard list has a search field, and Pin keeps an item at the top across restarts. Only pinned text and file references are written to disk (`clipboard-pins.json`); images and everything else stay in memory.
+
 ## Claude Code alerts
 
 Settings → Agent alerts → **Install** adds four hooks (`Notification`, `Stop`, `UserPromptSubmit`, `SessionEnd`) to `~/.claude/settings.json`. Your other hooks and settings are kept, and the previous file is saved as `settings.json.notchhub-backup`. **Remove** takes NotchHub's hooks out again.

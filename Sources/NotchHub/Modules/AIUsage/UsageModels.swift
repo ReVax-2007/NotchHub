@@ -30,6 +30,9 @@ struct ProviderUsage: Equatable, Identifiable {
     var isActive = false
     var state: ProviderState = .ok
     var subtitle = ""
+    /// The numbers are NotchHub's guess (Claude without server limits), not the provider's own
+    /// limits: no notifications or history for these.
+    var isEstimate = false
 
     var peakFraction: Double { windows.compactMap(\.usedFraction).max() ?? 0 }
 }

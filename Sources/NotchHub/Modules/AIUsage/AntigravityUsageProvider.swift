@@ -131,6 +131,22 @@ enum Shell {
         }
     }
 
+    /// Runs a tool for its effect and returns its exit status (-1 if it couldn't start).
+    static func status(_ path: String, _ args: [String]) async -> Int32 {
+        await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: path)
+                process.arguments = args
+                process.standardOutput = FileHandle.nullDevice
+                process.standardError = FileHandle.nullDevice
+                do { try process.run() } catch { return done.resume(returning: -1) }
+                process.waitUntilExit()
+                done.resume(returning: process.terminationStatus)
+            }
+        }
+    }
+
     private static func runBlocking(_ path: String, _ args: [String]) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)

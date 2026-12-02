@@ -62,6 +62,7 @@ private struct AlertsCard: View {
 /// bars for any further windows, each with a live countdown to its reset.
 private struct ProviderCard: View {
     let usage: ProviderUsage
+    @Environment(AIUsageService.self) private var service
 
     var body: some View {
         Card {
@@ -99,6 +100,12 @@ private struct ProviderCard: View {
                             Text(resetText(window, now: context.date))
                                 .font(.system(size: 10, design: .rounded)).monospacedDigit()
                                 .foregroundStyle(.white.opacity(0.5))
+                            let points = service.history.points(provider: usage.id, window: window.label)
+                            if points.count >= 2 {
+                                Sparkline(points: points, now: context.date)
+                                    .frame(width: 72, height: 14)
+                                    .help("Last 7 days")
+                            }
                         }
                         .frame(maxWidth: .infinity)
                         .help(window.detail)
@@ -126,5 +133,29 @@ private struct ProviderCard: View {
     private func resetText(_ window: UsageWindow, now: Date) -> String {
         guard let reset = window.resetsAt else { return window.detail }
         return "resets in \(Countdown.format(from: now, to: reset))"
+    }
+}
+
+/// A week of one window's usage: each reset shows as a drop back to the baseline.
+struct Sparkline: View {
+    let points: [UsageHistory.Point]
+    let now: Date
+
+    var body: some View {
+        Canvas { context, size in
+            let start = now - UsageHistory.span
+            func position(_ p: UsageHistory.Point) -> CGPoint {
+                CGPoint(x: size.width * max(0, p.date.timeIntervalSince(start)) / UsageHistory.span,
+                        y: size.height * (1 - min(max(p.fraction, 0), 1)))
+            }
+            var line = Path()
+            line.move(to: position(points[0]))
+            for p in points.dropFirst() { line.addLine(to: position(p)) }
+            context.stroke(Path(CGRect(x: 0, y: size.height - 0.5, width: size.width, height: 0.5)),
+                           with: .color(.white.opacity(0.12)))
+            let level = UsageLevel(points.last?.fraction ?? 0)
+            context.stroke(line, with: .color(level.color.opacity(0.85)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
+        }
+        .accessibilityLabel("Usage over the last 7 days")
     }
 }

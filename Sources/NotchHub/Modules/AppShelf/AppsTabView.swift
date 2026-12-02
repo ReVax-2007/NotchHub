@@ -83,6 +83,7 @@ private struct FileShelfCard: View {
                     Spacer()
                     if !store.files.isEmpty {
                         IconButton(symbol: "airplayaudio", label: "AirDrop all", size: 11) { store.airDrop(store.files) }
+                        IconButton(symbol: "archivebox", label: "Compress all", size: 11) { store.compress(store.files) }
                         IconButton(symbol: "xmark", label: "Clear shelf", size: 11) { store.clearShelf() }
                     }
                 }
@@ -135,6 +136,8 @@ private struct FileTile: View {
             Button("Open") { NSWorkspace.shared.open(url) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             Button("AirDrop") { store.airDrop([url]) }
+            Button("Compress") { store.compress([url]) }
+            Button("Copy Path") { store.copyPaths([url]) }
             Divider()
             Button("Remove from Shelf") { store.remove(url) }
         }

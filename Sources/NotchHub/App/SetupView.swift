@@ -191,6 +191,7 @@ enum Uninstaller {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         if AgentHookInstaller.status() != .notInstalled { try? AgentHookInstaller.uninstall() }
+        if CodexNotifyInstaller.status() != .notInstalled { try? CodexNotifyInstaller.uninstall() }
         try? SMAppService.mainApp.unregister()
         if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
             try? FileManager.default.removeItem(at: support.appending(path: "NotchHub"))

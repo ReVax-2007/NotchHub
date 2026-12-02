@@ -117,8 +117,63 @@ struct MenuBarTabView: View {
             if !manager.canCaptureScreen {
                 IconButton(symbol: "photo", label: "Show real menu bar icons (needs Screen Recording)") { manager.requestScreenCapture() }
             }
+            LayoutsMenu()
             IconButton(symbol: "arrow.clockwise", label: "Rescan menu bar") { Task { await manager.refresh() } }
         }
+    }
+}
+
+/// Save the current arrangement under a name, and switch back to it later.
+private struct LayoutsMenu: View {
+    @Environment(MenuBarManager.self) private var manager
+    @State private var layouts = MenuBarLayouts.load()
+
+    var body: some View {
+        Menu {
+            if layouts.isEmpty {
+                Text("No saved layouts")
+            }
+            ForEach(layouts.keys.sorted(), id: \.self) { name in
+                Button(name) { Task { await manager.apply(layout: name) } }
+            }
+            Divider()
+            Button("Save Current Layout…") { save() }
+            if !layouts.isEmpty {
+                Menu("Delete") {
+                    ForEach(layouts.keys.sorted(), id: \.self) { name in
+                        Button(name) {
+                            layouts[name] = nil
+                            MenuBarLayouts.save(layouts)
+                        }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "square.stack.3d.up").font(.system(size: 12)).foregroundStyle(.white.opacity(0.75))
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .disabled(manager.isBusy)
+        .help("Saved menu bar layouts")
+        .accessibilityLabel("Menu bar layouts")
+        .onAppear { layouts = MenuBarLayouts.load() }
+    }
+
+    private func save() {
+        let alert = NSAlert()
+        alert.messageText = "Save Menu Bar Layout"
+        alert.informativeText = "Saves which items are in the menu bar, in the notch and always hidden. Choose it later to put them back."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        field.placeholderString = "Layout name, like Presenting"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        layouts[name] = MenuBarLayouts.snapshot(manager.items)
+        MenuBarLayouts.save(layouts)
     }
 }
 

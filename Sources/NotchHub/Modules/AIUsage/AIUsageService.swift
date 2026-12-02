@@ -10,6 +10,9 @@ final class AIUsageService {
     private var inFlight: Set<Int> = []
     var isRefreshing: Bool { !inFlight.isEmpty }
 
+    let history = UsageHistory()
+    @ObservationIgnored private let notifier = LimitNotifier()
+
     private let providers: [any UsageProvider]
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var resetRefresh: Timer?
@@ -36,6 +39,8 @@ final class AIUsageService {
             Task {
                 let result = await provider.fetch(now: now)
                 if usages.indices.contains(index) { usages[index] = result }
+                history.record(result, at: now)
+                notifier.check(usages)
                 inFlight.remove(index)
                 lastRefresh = now
                 scheduleResetRefresh()

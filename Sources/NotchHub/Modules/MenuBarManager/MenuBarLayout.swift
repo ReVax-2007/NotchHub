@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// A status-item window from `CGWindowListCopyWindowInfo` (layer `kCGStatusWindowLevel`).
 struct StatusWindow: Equatable {
@@ -14,8 +15,35 @@ enum MenuBarPlacement: Equatable {
 
 /// Where the user can put an item: the normal menu bar, the notch (hidden section), or the
 /// always-hidden section that stays out of the menu bar even while hidden items are shown.
-enum MenuBarSection: Equatable {
+enum MenuBarSection: String, Equatable, Codable {
     case menuBar, notch, alwaysHidden
+}
+
+/// Saved arrangements of the menu bar ("Presenting": everything tucked but the clock), by name.
+enum MenuBarLayouts {
+    typealias Layout = [String: MenuBarSection]
+    private static let storeKey = "menuBarLayouts"
+
+    static func load(_ defaults: UserDefaults = .standard) -> [String: Layout] {
+        guard let data = defaults.data(forKey: storeKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: Layout].self, from: data)) ?? [:]
+    }
+
+    static func save(_ layouts: [String: Layout], _ defaults: UserDefaults = .standard) {
+        defaults.set(try? JSONEncoder().encode(layouts), forKey: storeKey)
+    }
+
+    static func snapshot(_ items: [MenuBarItem]) -> Layout {
+        Dictionary(items.filter(\.isMovable).map { ($0.key, $0.section) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The moves that turn `items` into `layout`, in a stable order.
+    static func moves(to layout: Layout, from items: [MenuBarItem]) -> [(key: String, section: MenuBarSection)] {
+        items.filter(\.isMovable).compactMap { item in
+            guard let wanted = layout[item.key], wanted != item.section else { return nil }
+            return (item.key, wanted)
+        }
+    }
 }
 
 enum MenuBarLayout {

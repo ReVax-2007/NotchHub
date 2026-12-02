@@ -5,6 +5,8 @@ import ScreenCaptureKit
 
 struct MenuBarItem: Identifiable {
     let id: String
+    /// Stable across launches (the pid in `id` isn't): the app's bundle id and the item's name.
+    var key: String = ""
     let pid: pid_t
     let appName: String
     let title: String
@@ -192,8 +194,9 @@ final class MenuBarManager {
             let window = MenuBarLayout.matchWindow(frame: s.frame, in: windows)
             let id = "\(s.pid):\(s.identifier.isEmpty ? s.title : s.identifier):\(s.index)"
             newElements[id] = s.element
+            let name = s.identifier.isEmpty ? (s.title.split(separator: ",").first.map(String.init) ?? s.title) : s.identifier
             return MenuBarItem(
-                id: id, pid: s.pid, appName: appName, title: s.title,
+                id: id, key: "\(app?.bundleIdentifier ?? appName)|\(name)", pid: s.pid, appName: appName, title: s.title,
                 displayName: MenuBarNaming.displayName(appName: appName, title: s.title,
                                                        siblings: siblings[s.pid] ?? 1, isSystem: isSystem),
                 frame: s.frame, windowID: window?.id, appIcon: app?.icon,
@@ -312,6 +315,18 @@ final class MenuBarManager {
         setHiding(true)
         try? await Task.sleep(for: .milliseconds(500))
         await refresh()
+    }
+
+    /// Moves every item the layout names into its saved section, one at a time. Items the layout
+    /// doesn't know (installed since) stay where they are.
+    func apply(layout name: String) async {
+        guard let layout = MenuBarLayouts.load()[name] else { return }
+        lastError = nil
+        for (key, section) in MenuBarLayouts.moves(to: layout, from: items) {
+            guard let item = items.first(where: { $0.key == key }) else { continue }
+            await move(item, to: section)
+            if lastError != nil { return }
+        }
     }
 
     /// Opens an item's menu without bringing the hidden section back: the divider shortens just
