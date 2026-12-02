@@ -1,0 +1,224 @@
+import SwiftUI
+
+struct LiveTabView: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            NowPlayingCard().frame(maxWidth: .infinity)
+            ClipboardCard().frame(maxWidth: .infinity)
+            SystemCard().frame(width: 170)
+        }
+    }
+}
+
+private struct NowPlayingCard: View {
+    @Environment(MediaService.self) private var media
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    SectionLabel(text: "Now Playing")
+                    Spacer()
+                    outputMenu
+                }
+                if let playing = media.nowPlaying {
+                    HStack(spacing: 10) {
+                        Group {
+                            if let art = playing.artwork {
+                                Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+                            } else {
+                                Image(systemName: "music.note").font(.system(size: 20)).foregroundStyle(.white.opacity(0.4))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.white.opacity(0.06))
+                            }
+                        }
+                        .frame(width: 54, height: 54)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(playing.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                            Text(playing.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                            Waveform(isPlaying: playing.isPlaying).frame(height: 14).padding(.top, 4)
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        Spacer()
+                        IconButton(symbol: "backward.fill", label: "Previous", size: 12) { media.previous() }
+                        IconButton(symbol: playing.isPlaying ? "pause.fill" : "play.fill",
+                                   label: playing.isPlaying ? "Pause" : "Play", size: 16) { media.togglePlayPause() }
+                        IconButton(symbol: "forward.fill", label: "Next", size: 12) { media.next() }
+                        Spacer()
+                    }
+                } else {
+                    EmptyStateLabel(symbol: "music.note", text: "Nothing playing")
+                }
+            }
+        }
+    }
+
+    private var outputMenu: some View {
+        Menu {
+            ForEach(media.outputs) { output in
+                Button {
+                    media.selectOutput(output)
+                } label: {
+                    if output.id == media.currentOutput { Label(output.name, systemImage: "checkmark") } else { Text(output.name) }
+                }
+            }
+        } label: {
+            let current = media.outputs.first { $0.id == media.currentOutput }
+            Image(systemName: current?.isBluetooth == true ? "airpodspro" : "hifispeaker")
+                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .help("Audio output")
+        .accessibilityLabel("Audio output")
+    }
+}
+
+/// Animated level bars. macOS gives no tap on another app's audio without a capture
+/// permission, so this follows the playback state rather than the actual signal.
+/// Decorative bars that follow the play state (apps can't read the audio signal).
+struct Waveform: View {
+    let isPlaying: Bool
+    var bars = 14
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isPlaying || reduceMotion)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(0..<bars, id: \.self) { i in
+                    let phase = sin(t * (3 + Double(i % 5) * 0.7) + Double(i) * 1.3)
+                    Capsule().fill(Color.white.opacity(0.75))
+                        .frame(width: 2.5, height: isPlaying ? 4 + 10 * abs(phase) : 3)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ClipboardCard: View {
+    @Environment(ClipboardService.self) private var clipboard
+    @State private var showNotes = false
+
+    var body: some View {
+        @Bindable var clipboard = clipboard
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                Picker("", selection: $showNotes) {
+                    Text("Clipboard").tag(false)
+                    Text("Notes").tag(true)
+                }
+                .pickerStyle(.segmented).labelsHidden().controlSize(.small)
+
+                if showNotes {
+                    TextEditor(text: $clipboard.scratchpad)
+                        .font(.system(size: 12)).scrollContentBackground(.hidden)
+                        .overlay(alignment: .topLeading) {
+                            if clipboard.scratchpad.isEmpty {
+                                Text("Quick note — cleared when NotchHub quits")
+                                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.3)).padding(.leading, 5).allowsHitTesting(false)
+                            }
+                        }
+                } else if clipboard.entries.isEmpty {
+                    EmptyStateLabel(symbol: "doc.on.clipboard", text: "Copied text and images show up here")
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 4) {
+                            ForEach(clipboard.entries) { ClipRow(entry: $0) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ClipRow: View {
+    let entry: ClipEntry
+    @Environment(ClipboardService.self) private var clipboard
+    @State private var hovering = false
+
+    var body: some View {
+        Button { clipboard.copy(entry) } label: {
+            HStack(spacing: 8) {
+                switch entry.content {
+                case .text(let s):
+                    Text(s.trimmingCharacters(in: .whitespacesAndNewlines))
+                        .font(.system(size: 11)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                case .image(let image, _, _, _):
+                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fit).frame(height: 28)
+                    Spacer()
+                case .files(let urls):
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: urls[0].path)).resizable().frame(width: 18, height: 18)
+                    Text(urls.count == 1 ? urls[0].lastPathComponent : "\(urls[0].lastPathComponent) + \(urls.count - 1) more")
+                        .font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(hovering ? 0.1 : 0.04)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleStyle())
+        .onHover { hovering = $0 }
+        .help("Copy again")
+        .contextMenu { Button("Remove") { clipboard.remove(entry) } }
+    }
+}
+
+private struct SystemCard: View {
+    @Environment(SystemMonitor.self) private var system
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 9) {
+                SectionLabel(text: "System")
+                metric("CPU", value: "\(Int(system.cpu * 100))%", fraction: system.cpu)
+                metric("Memory", value: ByteFormat.memory(system.memoryUsed),
+                       fraction: Double(system.memoryUsed) / Double(max(system.memoryTotal, 1)))
+                VStack(alignment: .leading, spacing: 3) {
+                    Label(ByteFormat.rate(system.download), systemImage: "arrow.down")
+                    Label(ByteFormat.rate(system.upload), systemImage: "arrow.up")
+                }
+                .font(.system(size: 10.5)).monospacedDigit().foregroundStyle(.white.opacity(0.75))
+                Spacer(minLength: 0)
+                if let battery = system.battery { batteryView(battery) }
+            }
+        }
+        .onAppear { system.start() }
+        .onDisappear { system.stop() }
+    }
+
+    private func metric(_ name: String, value: String, fraction: Double) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(name).foregroundStyle(.white.opacity(0.55))
+                Spacer()
+                Text(value).monospacedDigit().foregroundStyle(.white.opacity(0.9))
+            }
+            .font(.system(size: 10.5))
+            MeterBar(fraction: fraction)
+        }
+    }
+
+    private func batteryView(_ b: BatteryStatus) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Image(systemName: b.isCharging ? "battery.100percent.bolt" : b.percent > 50 ? "battery.75percent" : b.percent > 20 ? "battery.25percent" : "battery.0percent")
+                    .foregroundStyle(b.percent <= 20 && !b.isOnAC ? UsageLevel.critical.color : .white.opacity(0.8))
+                Text("\(b.percent)%").monospacedDigit().foregroundStyle(.white)
+                if let w = b.watts, abs(w) >= 0.1 { Text(String(format: "%.1f W", abs(w))).monospacedDigit().foregroundStyle(.white.opacity(0.55)) }
+            }
+            .font(.system(size: 11, weight: .medium))
+            Text(batteryDetail(b)).font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.45))
+        }
+    }
+
+    private func batteryDetail(_ b: BatteryStatus) -> String {
+        guard let m = b.minutesRemaining else { return b.isOnAC ? (b.isCharging ? "Charging" : "On power adapter") : "Estimating…" }
+        let time = "\(m / 60)h \(String(format: "%02d", m % 60))m"
+        return b.isCharging ? "\(time) to full" : "\(time) left"
+    }
+}

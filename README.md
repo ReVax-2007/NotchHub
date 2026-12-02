@@ -1,0 +1,81 @@
+# NotchHub
+
+A notch tray for macOS 14+: hidden menu bar items (Ice-style), AI quota tracking for Claude Code, Codex CLI and Antigravity, an app launcher with a file shelf, and media, clipboard and system readouts.
+
+## Build and run
+
+```sh
+scripts/bundle.sh          # release build, signed, installed to ~/Applications/NotchHub.app
+open ~/Applications/NotchHub.app
+scripts/test.sh            # unit tests (works with Command Line Tools only)
+scripts/release.sh         # dist/NotchHub-<version>.dmg
+```
+
+`bundle.sh` takes `CONFIG=debug`, `VERSION=1.2.0`, `SIGN_IDENTITY=…` and `INSTALL=0`. The build number is the build time.
+
+## Signing
+
+Every build uses the hardened runtime, with one entitlement (`Resources/NotchHub.entitlements`): Apple Events, for Now Playing. `bundle.sh` signs with the first of these it finds in your keychain:
+
+1. **Developer ID Application**: for distribution. With it, `NOTARY_PROFILE=<profile> scripts/release.sh` also notarizes and staples the DMG, so it opens on any Mac without a warning. Create the profile once with `xcrun notarytool store-credentials`.
+2. **Apple Development**: for running on your own Macs.
+3. **NotchHub Local Signing**: a self-signed certificate that `scripts/make-local-cert.sh` creates, for this Mac only. Privacy permissions survive rebuilds and are tied to this certificate.
+4. Otherwise ad-hoc, with the requirement pinned to the bundle identifier so privacy permissions survive rebuilds.
+
+The keychain tracks apps without an Apple team ID (3 and 4) by their exact build, so after each rebuild macOS asks again before NotchHub can read Claude Code's sign-in. Only an Apple-issued certificate (1 or 2) stops that. Installed release builds aren't affected: the prompt comes once per build, not per launch.
+
+Changing how NotchHub is signed makes macOS ask once more for each permission and for keychain access.
+
+## Opening the tray
+
+- Push the pointer up into the notch, or click it.
+- Press **⌃⌥Space** from anywhere. NotchHub comes to the front and the tray opens on the Menu Bar tab with search ready. Type to filter, use the arrow keys to move the highlight, and press Return to open the highlighted item. The tray stays open until you press Esc, press the shortcut again or click elsewhere, and then the app you were in gets focus back. Turn the shortcut off in Settings.
+- The notch appears on the built-in display (or the main display with the lid closed). Settings → Notch → Show on → All displays puts one on every display.
+- Settings → General → **Open at login** registers NotchHub as a login item.
+
+## Permissions
+
+| Permission | Used for |
+|---|---|
+| Accessibility | listing menu bar items, opening them, moving them across the divider, global Esc |
+| Screen Recording | real images of menu bar items (falls back to app icons) |
+| Automation (Music, Spotify) | the current track at launch, artwork and playback controls |
+
+An ad-hoc build pins its requirement to the bundle identifier, so permissions survive rebuilds. The tradeoff: anything signed as `dev.notchhub.NotchHub` on this Mac would match those grants. A certificate (see Signing) removes that.
+
+**Quit Ice (or Hidden Bar, Bartender) first.** Only one app can manage the hidden section. While Ice runs, its divider pushes NotchHub's divider off-screen.
+
+## Menu bar hiding
+
+NotchHub adds two status items. Items left of the `│` divider form the hidden section. While hiding, the divider grows to 10,000pt and pushes them off-screen, so they only appear in the tray. Further left, the `┊` divider always stays stretched. Items left of it form the always-hidden section, which stays out of the menu bar even when you switch the hidden section to Showing.
+
+- **Click the `│` divider** in the menu bar to show or hide the hidden section, as in Ice. Settings can hide it again automatically after 10 seconds, 30 seconds or a minute.
+- **Tuck all into notch** puts the divider next to Control Center, which hides everything except Control Center and the clock.
+- **Clicking a tile** opens that item's menu without un-hiding the rest. Clicking another tile while a menu is open closes it first. The divider shortens just enough to slide that one item to a spot left of the camera, where macOS draws nothing. Then, like Ice, NotchHub clicks it with events addressed to its window, via Control Center, so the cursor doesn't move. The divider stretches again once the menu closes. Accessibility's press is the fallback.
+- **Right-click → Keep in Menu Bar / Tuck into Notch / Always Hide** moves one item across the divider. Like Ice, NotchHub sends the ⌘ mouse-down and mouse-up to the item's window rather than to a screen position. That works on items macOS isn't drawing, and the cursor doesn't move. If that fails, it falls back to a real ⌘-drag.
+
+Limits:
+
+- Ice, Hidden Bar and Bartender must be quit, because only one app can own the hidden section.
+
+Debug builds (`CONFIG=debug scripts/bundle.sh`) listen for the `dev.notchhub.debug.menubar` distributed notification, with `"<bundle id>|<press, left, right or always>"`, `"x|<dump, open, hotkey, show, hide or state>"` or `"esc"`, so moves can be tested from a script. Release builds don't include this hook.
+
+## Claude Code alerts
+
+Settings → Agent alerts → **Install** adds four hooks (`Notification`, `Stop`, `UserPromptSubmit`, `SessionEnd`) to `~/.claude/settings.json`. Your other hooks and settings are kept, and the previous file is saved as `settings.json.notchhub-backup`. **Remove** takes NotchHub's hooks out again.
+
+Each hook runs NotchHub's own binary with `--agent-hook`. It reads the event from standard input, hands it to the running app and exits without starting the app. The handover uses a socket in `~/Library/Application Support/NotchHub` that only your user can open, and the app accepts it only from its own executable, so other apps can't read the events or fake an alert. If NotchHub moves or the hook list changes, the hooks are rewritten at the next launch. The notch then shows an amber bell when Claude Code is waiting for you, or a green check when it has finished. An alert clears when you send that session a new prompt, when the session ends, or when you open it from the tray. Switching to the app it runs in clears its green checks but keeps bells, since another tab may still be waiting. Bells expire after 2 hours and checks after 30 minutes. Claude Code's "waiting for your input" reminder doesn't turn a finished session amber. Click the notch for the Sessions card. Click a session to switch to the terminal, editor or Claude app it runs in. Switching to that app yourself also clears its alerts. Nothing leaves the machine.
+
+## Where usage data comes from
+
+- **Claude Code**: your plan's real limits, read the way Codenotch reads them. NotchHub takes Claude Code's sign-in from the `Claude Code-credentials` keychain item and calls `GET https://api.anthropic.com/api/oauth/usage`, at most every five minutes. The answer gives the 5-hour session and weekly windows, plus per-model weekly windows where the plan has them. macOS asks once for keychain access. NotchHub never refreshes the token: if it has expired, the rings use the estimate until Claude Code renews it. Turn this off in Settings to keep everything local.
+- **Claude Code estimate**, used when the limits are off or unavailable: `~/.claude/projects/**/*.jsonl`, the last 14 days of it. Each poll reads only the lines added since the last one. Counts input, output and cache-write tokens in 5-hour sessions and 7-day windows. Claude publishes no token limits, so the session ring compares against your busiest recent session unless you set budgets in Settings.
+- **Codex CLI**: the newest `rate_limits` snapshot in `~/.codex/sessions` and `~/.codex/archived_sessions`. These are the server's own percentages and reset times.
+- **Antigravity**: its language server's `GetUserStatus` on 127.0.0.1. The port and CSRF token are read from the running process. This endpoint is undocumented and may change.
+
+## Known limits
+
+- Now Playing covers Music and Spotify. It follows the notifications both players broadcast on every change, so nothing polls. While something plays, the closed notch shows the artwork and a waveform. The waveform follows the play state, not the audio signal.
+- Spotify only provides artwork as a web address, so NotchHub downloads it from Spotify's servers once per track. Apart from the Claude limits request, this is the app's only network request.
+- Clipboard history skips items marked concealed (password managers), and the scratchpad is cleared when the app quits.
+- Digit keys 1–4 switch tabs only after you click inside the tray or open it with the shortcut. The tray doesn't take keyboard focus on hover, so your editor keeps it.

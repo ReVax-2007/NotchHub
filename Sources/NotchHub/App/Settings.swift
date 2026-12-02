@@ -1,0 +1,32 @@
+import Foundation
+
+/// UserDefaults keys shared by @AppStorage in views and by services.
+enum SettingsKey {
+    static let hoverDelay = "hoverDelay"
+    static let claudeSessionBudget = "claudeSessionTokenBudget"
+    static let claudeWeeklyBudget = "claudeWeeklyTokenBudget"
+    static let pinnedApps = "pinnedApps"
+    static let shelfBookmarks = "shelfBookmarks"
+    static let menuBarHiding = "menuBarHiding"
+    static let menuBarTucked = "menuBarTucked"
+    static let agentAlertSound = "agentAlertSound"
+    static let hotKeyEnabled = "hotKeyEnabled"
+    static let claudeServerLimits = "claudeServerLimits"
+    /// "notched" (default: the built-in display, or the main one with the lid closed) or "all".
+    static let notchDisplays = "notchDisplays"
+    /// Seconds after showing the hidden section before it hides again; 0 = never.
+    static let menuBarRehideAfter = "menuBarRehideAfter"
+    static let claudeKeychainDenied = "claudeKeychainDenied"
+}
+
+enum UsageSettings {
+    static var hoverDelay: TimeInterval {
+        UserDefaults.standard.object(forKey: SettingsKey.hoverDelay) as? Double ?? 0.15
+    }
+
+    /// 0 means "not set". Claude doesn't publish limits in tokens, so these are user estimates.
+    static var claudeBudgets: (session: Int, weekly: Int) {
+        (UserDefaults.standard.integer(forKey: SettingsKey.claudeSessionBudget),
+         UserDefaults.standard.integer(forKey: SettingsKey.claudeWeeklyBudget))
+    }
+}
