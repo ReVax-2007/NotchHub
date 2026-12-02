@@ -20,7 +20,7 @@ jobs:
     env:
       HAS_CERT: ${{ secrets.DEVELOPER_ID_P12 != '' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Import signing certificate
         if: env.HAS_CERT == 'true'
         env:
