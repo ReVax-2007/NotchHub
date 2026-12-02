@@ -83,16 +83,16 @@ Files dropped on the shelf could go to AirDrop, be compressed, or be copied as a
 ### D6. Clipboard ring search and pinning (S)
 The clipboard ring keeps 20 items with no search. Add a search field and pinned items that survive a restart. Pinned text goes in Application Support; skip anything marked concealed, as the ring already does.
 
-## E. Code health
+## E. Code health (done 2 December)
 
-### E1. Split `MenuBarManager.swift` (M)
+### E1. Split `MenuBarManager.swift` (M) — done as three files (state and hiding, `+Scanning`, `+Actions`) rather than three types
 At 587 lines it holds scanning, capture, hiding, pressing and moving. Split it into `MenuBarScanner` (AX plus window matching plus capture), `MenuBarHider` (the two dividers) and `MenuBarMover` (routed moves plus the HID fallback), and keep `MenuBarManager` as the observable surface the views use.
 
-### E2. Remove the HID fallback if routed moves hold up (S)
+### E2. Remove the HID fallback if routed moves hold up (S) — counting started: `defaults read dev.notchhub.NotchHub menuBarDragFallbacks`; delete after two weeks at 0
 `tuck`, `keepVisible` and `bringWithinReach` (`MenuBarManager.swift:464` and `:484`) exist only for when a routed move fails. Log every fallback for a couple of weeks; if none happen, delete them, and the cursor never moves again.
 
-### E3. Swift 6 language mode (M)
+### E3. Swift 6 language mode (M) — done; needed 7 fixes, one of them a compiler crash workaround
 The package builds in Swift 5 mode, with `MainActor.assumeIsolated` in many callbacks. Switching to Swift 6 turns data races into compile errors. Fix one module at a time with `swiftLanguageModes` per target.
 
-### E4. Tests for the parts that broke recently (S)
+### E4. Tests for the parts that broke recently (S) — done; identity selection moved to `scripts/signing-identity.sh`
 Add tests for: the limits cache keeping successes (A2), expired windows (A3), Codex labels (A4), and `bundle.sh` picking the right identity (a shell test with a fake `security` on `PATH`).

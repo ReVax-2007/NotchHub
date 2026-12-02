@@ -26,7 +26,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Open at login", isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
+                Toggle("Open at login", isOn: Binding(get: { launchAtLogin }, set: { setLaunchAtLogin($0) }))
                 Toggle("Open the tray with \(GlobalHotKey.description)", isOn: $hotKeyEnabled)
                 if let loginError {
                     Text(loginError).foregroundStyle(.red)

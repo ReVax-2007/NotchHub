@@ -1,12 +1,13 @@
 import Foundation
 
 enum ISO8601 {
-    private static let fractional: ISO8601DateFormatter = {
+    // ISO8601DateFormatter is thread-safe for parsing; it just isn't marked Sendable.
+    nonisolated(unsafe) private static let fractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f
     }()
-    private static let plain = ISO8601DateFormatter()
+    nonisolated(unsafe) private static let plain = ISO8601DateFormatter()
 
     static func parse(_ string: String) -> Date? {
         fractional.date(from: string) ?? plain.date(from: string)

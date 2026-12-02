@@ -172,7 +172,8 @@ enum MediaRemote {
 
     private typealias SendFn = @convention(c) (UInt32, CFDictionary?) -> Bool
 
-    private static let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY)
+    /// dlopen handles are never written after loading.
+    nonisolated(unsafe) private static let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY)
 
     private static func symbol<T>(_ name: String) -> T? {
         guard let handle, let sym = dlsym(handle, name) else { return nil }

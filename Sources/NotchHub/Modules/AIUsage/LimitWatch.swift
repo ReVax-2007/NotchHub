@@ -86,8 +86,8 @@ final class UsageHistory {
         let fraction: Double
     }
 
-    static let span: TimeInterval = 7 * 86400
-    static let spacing: TimeInterval = 10 * 60
+    nonisolated static let span: TimeInterval = 7 * 86400
+    nonisolated static let spacing: TimeInterval = 10 * 60
 
     private(set) var series: [String: [Point]]
     @ObservationIgnored private let file: URL?

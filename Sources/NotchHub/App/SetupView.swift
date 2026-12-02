@@ -98,7 +98,7 @@ struct SetupItem: Identifiable {
                       detail: "Lists, opens and moves menu bar items, and lets Esc close the tray from anywhere.",
                       doneDetail: "Allowed.", isDone: AXIsProcessTrusted(),
                       action: Action(label: "Allow…") {
-                          _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+                          _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
                           PrivacyPane.open("Privacy_Accessibility")
                       }),
             SetupItem(id: "screen", title: "Screen Recording",

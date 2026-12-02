@@ -24,12 +24,7 @@ PLIST="$APP/Contents/Info.plist"
 [ -n "$VERSION" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d%H%M)" "$PLIST"
 
-if [ -z "$SIGN_IDENTITY" ]; then
-    for kind in "Developer ID Application" "Apple Development" "NotchHub Local Signing"; do
-        SIGN_IDENTITY=$(security find-identity -v -p codesigning | grep "\"$kind" | head -1 | sed -E 's/.*"(.*)"/\1/')
-        [ -n "$SIGN_IDENTITY" ] && break
-    done
-fi
+SIGN_IDENTITY=$(scripts/signing-identity.sh)
 
 # Hardened runtime in every build, so a local build behaves like a notarized one.
 if [ -n "$SIGN_IDENTITY" ]; then

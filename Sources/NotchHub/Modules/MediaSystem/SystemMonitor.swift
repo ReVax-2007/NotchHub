@@ -105,7 +105,7 @@ final class SystemMonitor {
             }
         }
         guard result == KERN_SUCCESS else { return nil }
-        let page = UInt64(vm_kernel_page_size)
+        let page = UInt64(sysconf(_SC_PAGESIZE))  // same as vm_kernel_page_size, which Swift 6 rejects as a global var
         // Matches Activity Monitor's "Memory Used": app (active) + wired + compressed.
         return (UInt64(stats.active_count) + UInt64(stats.wire_count) + UInt64(stats.compressor_page_count)) * page
     }

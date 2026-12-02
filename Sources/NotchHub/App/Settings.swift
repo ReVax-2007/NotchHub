@@ -21,6 +21,8 @@ enum SettingsKey {
     static let setupShown = "setupShown"
     /// Notify at 80% and 95% of a real limit window.
     static let limitNotifications = "limitNotifications"
+    /// How often a menu bar move needed the ⌘-drag fallback (see MenuBarManager.move).
+    static let menuBarDragFallbacks = "menuBarDragFallbacks"
 }
 
 enum UsageSettings {
