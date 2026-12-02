@@ -34,10 +34,10 @@ The countdown ticks every second (`UsageTabView.swift:91`), but the data only re
 ### B1. Apple-issued signing certificate (S, needs you)
 With a self-signed certificate, the keychain prompt returns after every rebuild because the build has no team ID. A free Apple Development certificate (Xcode → Settings → Accounts) fixes that; `bundle.sh` picks it up automatically. A Developer ID ($99 a year) also lets `release.sh` notarize.
 
-### B2. CI on GitHub Actions (S)
+### B2. CI on GitHub Actions (S) — done
 Add `.github/workflows/test.yml`: on every push and pull request, run `scripts/test.sh` and `swift build -c release` on `macos-15`. Note that macOS runners use private-repo minutes at 10× the Linux rate (about 200 macOS minutes of the free 2,000 a month), so run it on pull requests only, or only for paths under `Sources/` and `Tests/`.
 
-### B3. Tagged releases (M)
+### B3. Tagged releases (M) — done; signing and notarization wait on B1
 A workflow that runs on a `v*` tag: build, sign, notarize (using repository secrets for the certificate and a notary API key), and attach the DMG to a GitHub Release. Read the version from the tag instead of `Info.plist`.
 
 ### B4. Automatic updates with Sparkle (M)
@@ -46,7 +46,7 @@ Add Sparkle 2 as a Swift package. Sign the appcast with an EdDSA key, and host i
 ### B5. Universal build (S, needs full Xcode)
 The release is arm64 only. `swift build --arch arm64 --arch x86_64` needs Xcode's build system. Only worth it if someone on an Intel Mac will use NotchHub.
 
-### B6. Repository hygiene (S)
+### B6. Repository hygiene (S) — done: `main` ruleset, LICENSE, Dependabot for actions
 Protect `main` (no force-push), add a LICENSE (or a clear "all rights reserved" line, since the repository is private), and turn on Dependabot alerts once Sparkle brings in a dependency.
 
 ## C. First run and settings

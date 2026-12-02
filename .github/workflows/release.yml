@@ -45,7 +45,7 @@ jobs:
         run: |
           case "$GITHUB_REF" in refs/tags/v*) export VERSION="${GITHUB_REF_NAME#v}" ;; esac
           scripts/release.sh
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: NotchHub-dmg
           path: dist/*.dmg

@@ -26,6 +26,12 @@ The keychain tracks apps without an Apple team ID (3 and 4) by their exact build
 
 Changing how NotchHub is signed makes macOS ask once more for each permission and for keychain access.
 
+## GitHub
+
+- **Test** (`.github/workflows/test.yml`) runs the unit tests and a release build on pushes to `main` and on pull requests that change code. Docs-only changes skip it, since macOS runners use private-repo minutes 10x faster.
+- **Release** (`.github/workflows/release.yml`): push a tag such as `v0.2.0` and it builds `NotchHub-0.2.0.dmg` and publishes a GitHub Release with it. It signs and notarizes when the repository has these secrets: `DEVELOPER_ID_P12` (base64 of the exported certificate), `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY` (an App Store Connect API key's .p8), `NOTARY_KEY_ID` and `NOTARY_ISSUER`. Without them the DMG is ad-hoc signed.
+- `main` can't be force-pushed or deleted.
+
 ## Opening the tray
 
 - Push the pointer up into the notch, or click it.
