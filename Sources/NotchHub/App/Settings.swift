@@ -17,6 +17,8 @@ enum SettingsKey {
     /// Seconds after showing the hidden section before it hides again; 0 = never.
     static let menuBarRehideAfter = "menuBarRehideAfter"
     static let claudeKeychainDenied = "claudeKeychainDenied"
+    /// The setup checklist opens by itself once, on first launch.
+    static let setupShown = "setupShown"
 }
 
 enum UsageSettings {

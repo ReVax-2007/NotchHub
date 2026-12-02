@@ -39,6 +39,14 @@ Changing how NotchHub is signed makes macOS ask once more for each permission an
 - The notch appears on the built-in display (or the main display with the lid closed). Settings → Notch → Show on → All displays puts one on every display.
 - Settings → General → **Open at login** registers NotchHub as a login item.
 
+## Setup and Settings
+
+On first launch the **Setup Checklist** opens: Accessibility, Screen Recording, Music and Spotify, Claude Code alerts, Open at login and Claude plan limits, each with a live status and a button. Reopen it from Settings → General.
+
+Settings has four tabs: General, Notch, Claude Code and Alerts. With the tray open, ⌘, opens it. Settings → Claude Code shows the last limits check: when it ran, or why it failed (waiting for keychain access, signed out, offline, rate limited).
+
+**Uninstall NotchHub…** (Settings → General) removes the Claude Code hooks, the login item, NotchHub's settings and privacy permissions and its Application Support folder, then moves the app to the Trash. The hooks also check that NotchHub still exists before running, so deleting the app by hand leaves Claude Code working quietly.
+
 ## Permissions
 
 | Permission | Used for |

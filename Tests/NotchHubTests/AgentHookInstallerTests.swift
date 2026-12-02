@@ -3,7 +3,7 @@ import Testing
 @testable import NotchHub
 
 struct AgentHookInstallerTests {
-    let command = "\"/Applications/NotchHub.app/Contents/MacOS/NotchHub\" --agent-hook"
+    let command = AgentHookInstaller.command(for: "/Applications/NotchHub.app/Contents/MacOS/NotchHub")
 
     func tempSettings(_ json: String?) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -108,5 +108,16 @@ struct AgentAlertLifecycleTests {
         #expect(alerts.alerts.map(\.id) == ["a"])
         alerts.prune(now: .now + 2 * 3600 + 1)
         #expect(alerts.alerts.isEmpty)
+    }
+
+    @Test func hookDoesNothingOnceTheAppIsGone() throws {
+        let missing = AgentHookInstaller.command(for: "/nonexistent/It's NotchHub.app/Contents/MacOS/NotchHub")
+        #expect(missing.contains(AgentHookRelay.argument))
+        let shell = Process()
+        shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+        shell.arguments = ["-c", missing]
+        try shell.run()
+        shell.waitUntilExit()
+        #expect(shell.terminationStatus == 0)
     }
 }

@@ -141,7 +141,10 @@ actor ClaudeLimitsClient {
     func limits(now: Date) async -> (date: Date, windows: [UsageWindow])? {
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: SettingsKey.claudeServerLimits) as? Bool ?? true,
-              !defaults.bool(forKey: SettingsKey.claudeKeychainDenied) else { return nil }
+              !defaults.bool(forKey: SettingsKey.claudeKeychainDenied) else {
+            ClaudeLimitsStatus.report(defaults.bool(forKey: SettingsKey.claudeKeychainDenied) ? .keychainDenied : .off)
+            return nil
+        }
         if schedule.isDue(now) {
             schedule.record(await fetch(now: now), at: now)
         }
@@ -158,6 +161,7 @@ actor ClaudeLimitsClient {
             credentialRead = read
             guard let result = await Waiting.value(of: read, timeout: .seconds(2)) else {
                 Self.log.notice("waiting for keychain access")
+                ClaudeLimitsStatus.report(.waitingForKeychain)
                 return .transient
             }
             credentialRead = nil
@@ -167,12 +171,18 @@ actor ClaudeLimitsClient {
                 if token == nil { Self.log.notice("no unexpired token in \(credentials.count, privacy: .public) keychain copies") }
             case .failure(.denied):
                 UserDefaults.standard.set(true, forKey: SettingsKey.claudeKeychainDenied)
+                ClaudeLimitsStatus.report(.keychainDenied)
                 return .rejected
-            case .failure(.unavailable): return .transient
+            case .failure(.unavailable):
+                ClaudeLimitsStatus.report(.signedOut)
+                return .transient
             }
         }
         // An expired token is renewed by Claude Code, not by NotchHub: read the keychain again later.
-        guard let token else { return .rejected }
+        guard let token else {
+            ClaudeLimitsStatus.report(.signedOut)
+            return .rejected
+        }
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 10)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
@@ -183,15 +193,59 @@ actor ClaudeLimitsClient {
             (data, status) = (body, (response as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
             Self.log.notice("usage request failed: \(error.localizedDescription, privacy: .public)")
+            ClaudeLimitsStatus.report(.offline(since: schedule.current(now)?.date))
             return .transient
         }
         Self.log.notice("usage request answered \(status, privacy: .public)")
         guard status == 200 else {
             Self.log.notice("usage error body: \(String(decoding: data.prefix(300), as: UTF8.self), privacy: .public)")
             if status == 401 { self.token = nil }  // expired or rotated: read the keychain again next time
+            ClaudeLimitsStatus.report(status == 401 || status == 403 ? .signedOut : .rejected(status))
             return .rejected
         }
-        return ClaudeLimitsParser.windows(from: data).map { .success($0) } ?? .rejected
+        guard let windows = ClaudeLimitsParser.windows(from: data) else {
+            ClaudeLimitsStatus.report(.noLimits)
+            return .rejected
+        }
+        ClaudeLimitsStatus.report(.checked(now))
+        return .success(windows)
+    }
+}
+
+/// What the last limits check found, for Settings and the setup checklist.
+@MainActor @Observable
+final class ClaudeLimitsStatus {
+    static let shared = ClaudeLimitsStatus()
+
+    enum State: Equatable {
+        case notChecked, off, checked(Date), waitingForKeychain, keychainDenied, signedOut, noLimits
+        case offline(since: Date?)
+        case rejected(Int)
+    }
+
+    private(set) var state: State = .notChecked
+
+    nonisolated static func report(_ state: State) {
+        Task { @MainActor in shared.state = state }
+    }
+
+    var isWorking: Bool { if case .checked = state { true } else { false } }
+
+    /// One line for Settings. `.checked` is shown with a live relative time by the view.
+    var message: String {
+        switch state {
+        case .notChecked: "Not checked yet."
+        case .off: "Off. The rings show an estimate from your transcripts."
+        case .checked(let date): "Checked at \(date.formatted(date: .omitted, time: .shortened))."
+        case .waitingForKeychain: "Waiting for keychain access: choose Always Allow in macOS's prompt."
+        case .keychainDenied: "Keychain access was declined. Turn this off and on to be asked again."
+        case .signedOut: "Claude Code isn't signed in, or its sign-in has expired. Using Claude Code renews it."
+        case .noLimits: "Anthropic lists no limits for this plan, so the rings show an estimate."
+        case .offline(let since):
+            since.map { "Offline. Showing limits from \($0.formatted(date: .omitted, time: .shortened))." } ?? "Offline. Showing an estimate."
+        case .rejected(429): "Anthropic is limiting requests. Trying again in five minutes."
+        case .rejected(let code): "Anthropic answered with error \(code). Trying again in five minutes."
+        }
     }
 }
 

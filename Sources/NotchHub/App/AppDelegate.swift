@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let services = AppServices()
     private var controllers: [NotchWindowController] = []
     private var settingsWindow: NSWindow?
+    private var setupWindow: NSWindow?
     private var hotKey: GlobalHotKey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -61,6 +62,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildNotches() }
+        }
+        if !UserDefaults.standard.bool(forKey: SettingsKey.setupShown) {
+            UserDefaults.standard.set(true, forKey: SettingsKey.setupShown)
+            showSetup()
         }
     }
 
@@ -90,6 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)?.post(tap: .cghidEventTap) }
                     return
                 }
+                if parts[1] == "setup" { self?.showSetup(); return }
+                if parts[1] == "settings" { self?.showSettings(); return }
                 if parts[1] == "divider" { self?.services.menuBar.debugClickDivider(); return }
                 if parts[1] == "show" || parts[1] == "hide" { self?.services.menuBar.setHiding(parts[1] == "hide"); return }
                 if parts[1] == "state" {
@@ -160,14 +167,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView { [weak self] in self?.showSetup() }))
             window.title = "NotchHub Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            if !window.setFrameAutosaveName("NotchHubSettings") || !window.setFrameUsingName("NotchHubSettings") {
+                window.center()
+            }
             settingsWindow = window
         }
-        settingsWindow?.center()
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func showSetup() {
+        if setupWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SetupView()))
+            window.title = "NotchHub Setup"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            setupWindow = window
+        }
+        NSApp.activate()
+        setupWindow?.makeKeyAndOrderFront(nil)
     }
 }

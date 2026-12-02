@@ -182,6 +182,10 @@ final class NotchWindowController {
             collapse()
             return true
         }
+        if flags.intersection(.deviceIndependentFlagsMask) == .command, characters == "," {
+            model.openSettings()
+            return true
+        }
         let editingText = panel.firstResponder is NSText
         if !editingText, flags.intersection(.deviceIndependentFlagsMask).isEmpty,
            let digit = characters.flatMap(Int.init), let tab = NotchTab(rawValue: digit) {

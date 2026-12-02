@@ -49,7 +49,7 @@ The release is arm64 only. `swift build --arch arm64 --arch x86_64` needs Xcode'
 ### B6. Repository hygiene (S) — done: `main` ruleset, LICENSE, Dependabot for actions
 Protect `main` (no force-push), add a LICENSE (or a clear "all rights reserved" line, since the repository is private), and turn on Dependabot alerts once Sparkle brings in a dependency.
 
-## C. First run and settings
+## C. First run and settings (done 2 December)
 
 ### C1. Onboarding window (M)
 On first launch NotchHub asks for nothing and features quietly stay off. Add a short checklist window: Accessibility, Screen Recording, Automation, the keychain, Claude Code alerts and Open at login. Each line gets a status and a button, and it updates live as permissions arrive (the app already checks `AXIsProcessTrusted` and `CGPreflightScreenCaptureAccess`).
@@ -60,7 +60,7 @@ Settings → Claude Code shows only the on/off switch. Show the last result ther
 ### C3. Remove the agent hooks when NotchHub is deleted (S)
 If the user deletes the app, Claude Code keeps calling a hook that no longer exists. Make the hook command exit silently when the binary is missing, or add Settings → "Uninstall NotchHub…", which removes the hooks, the login item and the socket directory, then moves the app to the Trash.
 
-### C4. Settings as a SwiftUI `Settings` scene (S)
+### C4. Settings as a SwiftUI `Settings` scene (S) — done differently: tabs in the existing window, frame remembered, ⌘, from the open tray. A real `Settings` scene needs the SwiftUI `App` lifecycle, which `main.swift`'s hook relay and `AppDelegate` don't use.
 Replace the hand-built `NSWindow` (`AppDelegate.showSettings`) with SwiftUI's `Settings` scene. This gives tabs, ⌘, and window position memory, and moves General, Notch, Claude Code and Alerts into tabs.
 
 ## D. Features

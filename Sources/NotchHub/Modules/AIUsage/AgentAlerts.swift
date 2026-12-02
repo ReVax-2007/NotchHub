@@ -213,8 +213,13 @@ enum AgentHookInstaller {
     static let events = ["Notification", "Stop", "UserPromptSubmit", "SessionEnd"]
     static var settingsURL: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/settings.json") }
 
-    static var command: String? {
-        Bundle.main.executablePath.map { "\"\($0)\" \(AgentHookRelay.argument)" }
+    static var command: String? { Bundle.main.executablePath.map(command(for:)) }
+
+    /// Claude Code runs hooks through `sh`. If NotchHub has been deleted, the hook does nothing
+    /// and succeeds, rather than Claude Code reporting a failing hook after every turn.
+    static func command(for executable: String) -> String {
+        let quoted = "'" + executable.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
+        return "test -x \(quoted) && \(quoted) \(AgentHookRelay.argument); exit 0"
     }
 
     enum Failure: LocalizedError {
