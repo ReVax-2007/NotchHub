@@ -171,3 +171,26 @@ struct ShelfAndClipboardTests {
         #expect(reloaded.search("nothing").pinned.isEmpty)
     }
 }
+
+@MainActor
+struct EditMenuTests {
+    /// Without these, ⌘V and friends do nothing in NotchHub's text fields.
+    @Test func hasTheStandardEditingShortcuts() throws {
+        let edit = try #require(EditMenu.mainMenu().item(withTitle: "Edit")?.submenu)
+        let shortcuts = Dictionary(uniqueKeysWithValues: edit.items.compactMap { item in
+            item.action.map { (NSStringFromSelector($0), item.keyEquivalent) }
+        })
+        #expect(shortcuts["cut:"] == "x" && shortcuts["copy:"] == "c" && shortcuts["paste:"] == "v")
+        #expect(shortcuts["selectAll:"] == "a" && shortcuts["undo:"] == "z" && shortcuts["redo:"] == "Z")
+    }
+
+    /// ⌘V is matched by the menu, which then sends paste: to the key window's text field.
+    /// (A test process has no key window, so the paste itself is checked by hand.)
+    @Test func commandVIsHandled() throws {
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                                                  timestamp: 0, windowNumber: 0, context: nil,
+                                                  characters: "v", charactersIgnoringModifiers: "v",
+                                                  isARepeat: false, keyCode: 9))
+        #expect(EditMenu.mainMenu().performKeyEquivalent(with: event))
+    }
+}

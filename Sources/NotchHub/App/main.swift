@@ -8,5 +8,6 @@ MainActor.assumeIsolated {
     let delegate = AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(.accessory)  // no Dock icon; Info.plist also sets LSUIElement
+    app.mainMenu = EditMenu.mainMenu()  // copy and paste in text fields
     app.run()
 }
