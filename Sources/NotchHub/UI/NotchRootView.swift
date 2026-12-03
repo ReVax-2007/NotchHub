@@ -45,7 +45,7 @@ struct NotchRootView: View {
         .onTapGesture { if !expanded { model.expand(!agents.alerts.isEmpty ? .usage : media.isPlaying ? .live : nil) } }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
             loadFileURLs(providers) { shelf.addFiles($0) }
-            model.tab = .apps
+            model.select(.apps, animated: false)
             return true
         }
         .offset(x: model.horizontalOffset)
@@ -190,7 +190,9 @@ private struct ExpandedNotchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .id(model.tab)
-            .transition(.opacity)
+            .transition(.asymmetric(
+                insertion: .move(edge: model.movedForward ? .trailing : .leading).combined(with: .opacity),
+                removal: .move(edge: model.movedForward ? .leading : .trailing).combined(with: .opacity)))
         }
         // Generous insets: the bottom corners curve in by ~34pt and content must clear them.
         .padding(.horizontal, 36)
@@ -204,7 +206,7 @@ private struct ExpandedNotchView: View {
             HStack(spacing: 0) {
                 ForEach(NotchTab.allCases) { tab in
                     TabButton(tab: tab, selected: model.tab == tab, namespace: tabNamespace) {
-                        withAnimation(.notchSpring) { model.tab = tab }
+                        model.select(tab)
                     }
                 }
             }

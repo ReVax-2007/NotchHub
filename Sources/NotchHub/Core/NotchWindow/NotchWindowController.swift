@@ -15,6 +15,7 @@ final class NotchWindowController {
     private var pollTimer: Timer?
     private var dragChangeCount = NSPasteboard(name: .drag).changeCount
     private var openMenus = 0
+    private var swipe = TabSwipe()
 
     /// Identity plus geometry: the panel is built for one exact frame and notch.
     let screenKey: String
@@ -110,6 +111,11 @@ final class NotchWindowController {
             let consumed = MainActor.assumeIsolated { self?.handleKey(code: code, characters: chars, flags: flags) ?? false }
             return consumed ? nil : e
         }) { monitors.append(m) }
+        // Two-finger swipes over the open tray turn its pages.
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] e in
+            let consumed = MainActor.assumeIsolated { self?.handleScroll(e) ?? false }
+            return consumed ? nil : e
+        }) { monitors.append(m) }
         // Esc while hovering (panel not key). Delivered only once Accessibility is granted.
         if let m = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
             guard e.keyCode == 53 else { return }
@@ -175,6 +181,25 @@ final class NotchWindowController {
         }
     }
 
+    /// Returns true when the event belongs to a page swipe and should not scroll anything.
+    private func handleScroll(_ event: NSEvent) -> Bool {
+        guard model.isExpanded, event.window === panel, event.hasPreciseScrollingDeltas else { return false }
+        let phase: TabSwipe.Phase = switch event.phase {
+        case .began: .began
+        case .changed: .changed
+        case .ended, .cancelled: .ended
+        default: .other
+        }
+        // With natural scrolling the deltas follow the fingers; otherwise they're reversed.
+        let fingerDX = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
+        if let step = swipe.feed(fingerDX: fingerDX, dy: event.scrollingDeltaY, phase: phase,
+                                 momentum: event.momentumPhase != []),
+           let next = model.neighbour(forward: step > 0) {
+            model.select(next)
+        }
+        return swipe.owns
+    }
+
     /// Returns true when the key was handled and should not reach the focused view.
     private func handleKey(code: UInt16, characters: String?, flags: NSEvent.ModifierFlags) -> Bool {
         guard model.isExpanded else { return false }
@@ -189,7 +214,7 @@ final class NotchWindowController {
         let editingText = panel.firstResponder is NSText
         if !editingText, flags.intersection(.deviceIndependentFlagsMask).isEmpty,
            let digit = characters.flatMap(Int.init), let tab = NotchTab(rawValue: digit) {
-            withAnimation(.notchSpring) { model.tab = tab }
+            model.select(tab)
             return true
         }
         return false
@@ -202,7 +227,7 @@ final class NotchWindowController {
         hoverWork = nil
         panel.ignoresMouseEvents = false
         withAnimation(.notchSpring) {
-            if let tab { model.tab = tab }
+            if let tab { model.select(tab, animated: false) }
             model.isHovering = false
             model.isExpanded = true
         }

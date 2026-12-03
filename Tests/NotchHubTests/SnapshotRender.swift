@@ -29,7 +29,7 @@ struct SnapshotRender {
         func render(_ name: String, expanded: Bool, tab: NotchTab) throws {
             let model = NotchViewModel(geometry: geometry)
             model.isExpanded = expanded
-            model.tab = tab
+            model.select(tab, animated: false)
             let view = NotchRootView(model: model).withServices(services)
                 .frame(width: panel.width, height: panel.height)
                 .background(Color(white: 0.55))  // stand-in for a desktop so the shape reads

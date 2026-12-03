@@ -7,8 +7,21 @@ struct NowPlaying: Equatable {
     var album: String
     var isPlaying: Bool
     var artwork: NSImage?
-    /// Bundle id of the player when known, used for the fallback controls.
+    /// Bundle id of the app playing, when known.
     var player: String?
+    var duration: TimeInterval?
+    /// Position at `timestamp`; moves on at `rate` while playing.
+    var elapsed: TimeInterval?
+    var timestamp: Date?
+    var rate: Double = 1
+
+    /// Where playback is at `date`, clamped to the track.
+    func position(at date: Date) -> TimeInterval? {
+        guard let elapsed else { return nil }
+        let moved = isPlaying ? date.timeIntervalSince(timestamp ?? date) * rate : 0
+        let position = max(elapsed + moved, 0)
+        return duration.map { min(position, $0) } ?? position
+    }
 }
 
 struct AudioOutput: Identifiable, Hashable {
@@ -17,12 +30,11 @@ struct AudioOutput: Identifiable, Hashable {
     let isBluetooth: Bool
 }
 
-/// Now Playing for Music and Spotify, driven by the change notifications both players broadcast
-/// (track, artist, album, play state), so nothing polls. Since macOS 15.4 MediaRemote only gives
-/// track info to Apple-entitled processes, though it still accepts playback commands.
+/// Now Playing for whatever app is playing (Music, Spotify, YouTube in a browser, podcasts,
+/// video players), from the system's Now Playing through `MediaRemoteStream`.
 ///
-/// AppleScript is used only for the first read at launch, artwork (once per track) and controls,
-/// always on a background queue so the notch's animations never wait on it.
+/// If that can't run, it falls back to Music and Spotify's own change notifications, with
+/// AppleScript for the first read at launch, artwork and controls, always off the main thread.
 @MainActor @Observable
 final class MediaService {
     private(set) var nowPlaying: NowPlaying?
@@ -31,6 +43,8 @@ final class MediaService {
     var isPlaying: Bool { nowPlaying?.isPlaying == true }
 
     @ObservationIgnored private var started = false
+    /// The system feed, while it works. nil once it has given up.
+    @ObservationIgnored private var stream: MediaRemoteStream?
     /// The track whose artwork is loaded or loading.
     @ObservationIgnored private var trackKey: String?
     private static let scripts = DispatchQueue(label: "dev.notchhub.media-scripts")
@@ -38,6 +52,19 @@ final class MediaService {
     func start() {
         guard !started else { return }
         started = true
+        let stream = MediaRemoteStream(onSnapshot: { [weak self] in self?.apply($0) },
+                                       onUnavailable: { [weak self] in self?.useScriptedPlayers() })
+        self.stream = stream
+        stream.start()
+        AudioOutputs.observeChanges { [weak self] in
+            MainActor.assumeIsolated { self?.refreshOutputs() }
+        }
+        refreshOutputs()
+    }
+
+    /// The fallback: Music and Spotify only.
+    private func useScriptedPlayers() {
+        stream = nil
         for player in ScriptedPlayer.allCases {
             DistributedNotificationCenter.default().addObserver(forName: player.changeNotification, object: nil, queue: .main) { [weak self] note in
                 let info = PlayerUpdate(note.userInfo ?? [:])
@@ -52,16 +79,35 @@ final class MediaService {
                 if let self, bundleID != nil, self.nowPlaying?.player == bundleID { self.nowPlaying = nil }
             }
         }
-        AudioOutputs.observeChanges { [weak self] in
-            MainActor.assumeIsolated { self?.refreshOutputs() }
-        }
-        refreshOutputs()
         readRunningPlayers()
     }
 
     private func refreshOutputs() {
         outputs = AudioOutputs.all()
         currentOutput = AudioOutputs.defaultOutput()
+    }
+
+    /// A report from the system feed; nil when nothing is playing.
+    func apply(_ snapshot: NowPlayingSnapshot?) {
+        guard let snapshot else {
+            nowPlaying = nil
+            trackKey = nil
+            return
+        }
+        let key = "\(snapshot.bundleID ?? ""):\(snapshot.title)|\(snapshot.artist)|\(snapshot.album)"
+        let sameTrack = key == trackKey
+        let artwork = snapshot.artwork.flatMap(NSImage.init(data:)) ?? (sameTrack ? nowPlaying?.artwork : nil)
+        nowPlaying = NowPlaying(title: snapshot.title, artist: snapshot.artist, album: snapshot.album,
+                                isPlaying: snapshot.isPlaying, artwork: artwork, player: snapshot.bundleID,
+                                duration: snapshot.duration, elapsed: snapshot.elapsed,
+                                timestamp: snapshot.timestamp, rate: snapshot.rate)
+        if !sameTrack {
+            trackKey = key
+            // Some players publish no artwork to the system; Music and Spotify can be asked.
+            if artwork == nil, let player = snapshot.bundleID.flatMap(ScriptedPlayer.init(rawValue:)) {
+                loadArtwork(from: player, for: key)
+            }
+        }
     }
 
     func apply(_ update: PlayerUpdate, from player: ScriptedPlayer) {
@@ -129,7 +175,9 @@ final class MediaService {
 
     /// The player's change notification updates the state afterwards.
     private func send(_ command: MediaRemote.Command) {
-        if let bundle = nowPlaying?.player, let player = ScriptedPlayer(rawValue: bundle) {
+        if let stream {
+            stream.send(command)
+        } else if let bundle = nowPlaying?.player, let player = ScriptedPlayer(rawValue: bundle) {
             Self.scripts.async { player.run(command) }
         } else {
             MediaRemote.send(command)

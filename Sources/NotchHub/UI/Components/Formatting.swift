@@ -46,3 +46,12 @@ enum ByteFormat {
         String(format: "%.1f GB", Double(bytes) / 1_073_741_824)
     }
 }
+
+enum PlaybackTime {
+    /// 0:07, 3:41, 1:02:09.
+    static func format(_ seconds: TimeInterval) -> String {
+        let total = max(Int(seconds.rounded(.down)), 0)
+        let h = total / 3600, m = total % 3600 / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}

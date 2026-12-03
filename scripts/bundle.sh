@@ -15,8 +15,9 @@ swift build -c "$CONFIG"
 
 APP=build/NotchHub.app
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp ".build/$CONFIG/NotchHub" "$APP/Contents/MacOS/NotchHub"
+cp ".build/$CONFIG/libNowPlayingBridge.dylib" "$APP/Contents/Frameworks/"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
@@ -27,11 +28,15 @@ PLIST="$APP/Contents/Info.plist"
 SIGN_IDENTITY=$(scripts/signing-identity.sh)
 
 # Hardened runtime in every build, so a local build behaves like a notarized one.
+# Nested code is signed first, then the app seals it.
+BRIDGE="$APP/Contents/Frameworks/libNowPlayingBridge.dylib"
 if [ -n "$SIGN_IDENTITY" ]; then
+    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$BRIDGE"
     codesign --force --options runtime --timestamp --entitlements Resources/NotchHub.entitlements \
         --sign "$SIGN_IDENTITY" "$APP"
     echo "Signed with $SIGN_IDENTITY"
 else
+    codesign --force --options runtime --timestamp=none --sign - "$BRIDGE"
     # Ad-hoc signatures default to a cdhash requirement, so every rebuild would look like a new
     # app and lose its permissions. Pinning the requirement to the bundle identifier keeps them.
     codesign --force --options runtime --timestamp=none --entitlements Resources/NotchHub.entitlements \

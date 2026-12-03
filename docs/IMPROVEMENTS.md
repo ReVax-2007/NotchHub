@@ -1,7 +1,91 @@
 # NotchHub improvements
 
-Round 3, reviewed 2 December 2026 against `main` at the first commit. Earlier rounds are done.
-Each item gives the problem, where it is, the fix, and a size: **S** (under an hour), **M** (a few hours), **L** (a day or more).
+Round 4 was written on 2 December 2026, after round 3 was finished. Round 3 follows it and is done, except B1, B4 and B5.
+Each item gives the problem, where it is, the fix and a size: **S** under an hour, **M** a few hours, **L** a day or more.
+
+# Round 4
+
+## F. Done in this round (2 December)
+
+### F1. Now Playing shows every app that plays media (M)
+Now Playing used to follow only Music and Spotify, through their own change notifications. Since macOS 15.4, MediaRemote gives now-playing info only to Apple's own processes, so YouTube, YouTube Music, browsers and video players never showed up.
+**Fix:**
+- A small Objective-C library, `Sources/NowPlayingBridge`, runs inside `/usr/bin/perl`. macOS still answers that process.
+- The library writes one JSON line per change (app, title, artist, album, position, duration, artwork) and takes playback commands on stdin.
+- `MediaRemoteStream` starts the library and restarts it if it crashes. After three quick failures it falls back to the Music and Spotify path. The library exits when the app quits, because its stdin closes.
+- The Live card shows the source app's icon and name, a progress bar, and elapsed and total time.
+- `bundle.sh` ships the library in `Contents/Frameworks` and signs it.
+
+### F2. Swipe between pages (S)
+A two-finger horizontal swipe over the open tray moves to the next or previous page, one page per swipe. Pages slide in the direction of the swipe.
+- The first 6 pt of movement decide the axis, so vertical scrolling in lists is never taken over (`TabSwipe`).
+- It follows the natural-scrolling setting.
+- Clicking a tab and the digit keys use the same slide.
+
+## G. Media, next steps
+
+### G1. Seek by clicking or dragging the progress bar (S)
+The bridge can already send commands. Add a "seek <seconds>" command that calls `MRMediaRemoteSetElapsedTime`, and make `PlaybackProgress` (`LiveTabView.swift`) respond to clicks and drags.
+
+### G2. Pick between several players (M)
+MediaRemote reports one "now playing" app. When a video and Spotify both have sessions, you can't reach the other one.
+**Fix:** list clients with `MRMediaRemoteGetNowPlayingClients` in the bridge, and add a source menu next to the output menu.
+
+### G3. Track controls from the closed notch (S)
+While something plays, a swipe over the closed notch could skip to the next or previous track, and a click on the artwork could play or pause. `TabSwipe` already does the gesture work.
+
+### G4. Check the bridge in CI (S)
+If a macOS update stops perl from loading the library, Now Playing quietly falls back to Music and Spotify. Add a test that runs the library under perl and expects a JSON line within five seconds. The runner has nothing playing, so the line is `{"playing":false}`. Also log every time the app has to use the fallback.
+
+### G5. Remove the AppleScript path once the bridge has held up (S)
+`ScriptedPlayer` is now only a fallback. Count fallback uses, as E2 does for menu bar moves. If the count stays at 0 through the next macOS release, delete the notification observers and the launch-time AppleScript read. Keep only the Spotify artwork request.
+
+### G6. Video picture-in-picture shortcut (M)
+For browser video, a button that asks the browser to enter picture-in-picture. Chrome and Safari expose this through AppleScript JavaScript, which needs a one-time permission. Do this only if people ask for it.
+
+## H. The notch itself
+
+### H1. Feedback at the ends and on each page change (S)
+- Give a light haptic tap (`NSHapticFeedbackManager`) when a swipe turns the page.
+- Add a small rubber-band movement when you swipe past the first or last page, so it doesn't feel ignored.
+
+### H2. ← and → keys to change page (S)
+`handleKey` (`NotchWindowController.swift`) already handles 1 to 4. Add the arrow keys when no text field has focus.
+
+### H3. Close the tray with an upward swipe (S)
+A two-finger swipe up over the tray, with the axis decided the same way, would close it. This is the counterpart to the hover that opens it.
+
+### H4. Volume and brightness overlays in the notch (L)
+A common notch-app feature: replace macOS's centre-screen volume and brightness overlay with a bar that grows out of the notch.
+**Catch:** this needs the media keys through an event tap, which needs Input Monitoring permission. The system overlay can only be hidden with private calls.
+**Recommendation:** do it only after B1, so the extra permission doesn't reset with every build.
+
+## I. Reliability and performance
+
+### I1. CPU and memory budget (S)
+NotchHub runs two processes now (the app and the perl bridge). Measure them while idle and while playing (`top -l`), set a budget (for example under 1% CPU idle) and record it in the README. Then check the 30 fps waveform `TimelineView`: it should pause when the tray is closed.
+
+### I2. Snapshot renders in CI (S)
+`SnapshotRender.swift` renders the notch with `ImageRenderer`, but only when asked. Run it in CI and upload the PNGs as an artifact, so every change to the layout can be seen in the pull request. Right now nobody checks the UI by eye before release.
+
+### I3. Crash and hang reports (M)
+Subscribe to MetricKit (`MXMetricManager`) and save its diagnostics to `~/Library/Application Support/NotchHub/diagnostics`. Add a "Show diagnostics" button in Settings, so the reports can be attached to an issue without sending anything anywhere.
+
+## J. Features
+
+### J1. Next calendar event in the Live tab (M)
+Show the next event from EventKit, with its time and a join link when there is one, in the space under the system card. This needs calendar permission, so add a row to the setup checklist.
+
+### J2. Device batteries (S)
+Show the Mac's battery (already read by `SystemMonitor`), plus connected AirPods and other Bluetooth devices from the IOBluetooth battery properties. A low battery could also show as an ear on the closed notch.
+
+### J3. Timer in the notch (S)
+Start a timer from the Live tab and see it count down in the closed notch's right ear, with a notification when it ends. The ear system is already there for media and alerts.
+
+### J4. Focus mode indicator (S)
+When a Focus mode is on, show a small moon in the closed notch. Reading the active Focus needs the Intents framework's `INFocusStatusCenter`, which reports only whether a Focus is on, after permission.
+
+# Round 3 (done)
 
 ## A. Bugs found in this review (fixed 2 December, with tests)
 

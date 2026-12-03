@@ -107,7 +107,11 @@ Each hook runs NotchHub's own binary with `--agent-hook`. It reads the event fro
 
 ## Known limits
 
-- Now Playing covers Music and Spotify. It follows the notifications both players broadcast on every change, so nothing polls. While something plays, the closed notch shows the artwork and a waveform. The waveform follows the play state, not the audio signal.
-- Spotify only provides artwork as a web address, so NotchHub downloads it from Spotify's servers once per track. Apart from the Claude limits request, this is the app's only network request.
+- Now Playing shows whatever the system's Now Playing shows: Music, Spotify, YouTube and YouTube Music in a browser, podcasts and video players. It includes the source app, artwork, position and controls.
+  - Since macOS 15.4, only Apple's own processes can read this, so a small library bundled with the app (`NowPlayingBridge`) runs inside `/usr/bin/perl` and streams changes back. Nothing polls.
+  - If the library can't run, Now Playing falls back to Music and Spotify's own notifications.
+  - While something plays, the closed notch shows the artwork and a waveform. The waveform follows the play state, not the audio signal.
+- When Spotify publishes no artwork to the system, NotchHub asks Spotify for it, which gives a web address, and downloads the picture once per track. Apart from the Claude limits request, this is the app's only network request.
 - Clipboard history skips items marked concealed (password managers), and the scratchpad is cleared when the app quits.
+- Swipe left or right with two fingers over the open tray to change page. Vertical scrolling in lists is unaffected.
 - Digit keys 1–4 switch tabs only after you click inside the tray or open it with the shortcut. The tray doesn't take keyboard focus on hover, so your editor keeps it.

@@ -37,7 +37,10 @@ final class NotchViewModel {
 
     var isExpanded = false
     /// Opens on the menu bar items: surfacing what the notch hides is the main job.
-    var tab: NotchTab = .menuBar
+    /// Change it with `select(_:)` so pages slide the right way.
+    private(set) var tab: NotchTab = .menuBar
+    /// Whether the last page change moved right (to a higher tab), for the slide direction.
+    private(set) var movedForward = true
     /// A file drag is over the top of the screen; hold the tray open until it ends.
     var isFileDragActive = false
     /// Opened with the shortcut: stays open without the mouse until Esc, the shortcut or a click outside.
@@ -56,8 +59,66 @@ final class NotchViewModel {
         self.geometry = geometry
     }
 
+    /// Shows a page. The slide direction is set before the page changes, in its own update, so
+    /// the outgoing page leaves the right way too.
+    func select(_ newTab: NotchTab, animated: Bool = true) {
+        guard newTab != tab else { return }
+        movedForward = newTab.rawValue > tab.rawValue
+        guard animated else { tab = newTab; return }
+        DispatchQueue.main.async { withAnimation(.notchSpring) { self.tab = newTab } }
+    }
+
+    /// The page next to the current one, or nil at either end.
+    func neighbour(forward: Bool) -> NotchTab? {
+        NotchTab(rawValue: tab.rawValue + (forward ? 1 : -1))
+    }
+
     func collapsedSize(showsIndicators: Bool) -> CGSize {
         CGSize(width: geometry.notchRect.width + (showsIndicators ? Self.earWidth * 2 : 0) + (isHovering ? 12 : 0),
                height: geometry.notchRect.height + (isHovering ? 4 : 0))
+    }
+}
+
+/// Turns a two-finger trackpad swipe into one page change. The first few points of movement
+/// decide the axis: a horizontal swipe belongs to the notch, a vertical one to the list under
+/// the pointer. Mouse wheels (no gesture phases) are left alone.
+struct TabSwipe {
+    enum Phase { case began, changed, ended, other }
+
+    /// Movement before the axis is decided, and before a horizontal swipe turns the page.
+    static let axisDistance: CGFloat = 6
+    static let pageDistance: CGFloat = 36
+
+    private var dx: CGFloat = 0
+    private var dy: CGFloat = 0
+    private var horizontal: Bool?
+    private var turned = false
+
+    /// True while a horizontal swipe is in progress, so its events (momentum included) should not
+    /// reach the views underneath.
+    private(set) var owns = false
+
+    /// `fingerDX` is the fingers' movement, positive to the right. Returns +1 for the next page
+    /// (fingers moving left, as when pushing a page away) or -1 for the previous one, once per swipe.
+    mutating func feed(fingerDX: CGFloat, dy: CGFloat, phase: Phase, momentum: Bool) -> Int? {
+        if momentum { return nil }
+        switch phase {
+        case .began:
+            self = TabSwipe()
+        case .ended, .other:
+            horizontal = nil
+            return nil
+        case .changed:
+            break
+        }
+        dx += fingerDX
+        self.dy += dy
+        if horizontal == nil, max(abs(dx), abs(self.dy)) >= Self.axisDistance {
+            horizontal = abs(dx) > abs(self.dy) * 1.5
+            owns = horizontal == true
+        }
+        guard horizontal == true, !turned, abs(dx) >= Self.pageDistance else { return nil }
+        turned = true
+        return dx < 0 ? 1 : -1
     }
 }

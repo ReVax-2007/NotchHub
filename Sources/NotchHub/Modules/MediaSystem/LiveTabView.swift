@@ -16,8 +16,13 @@ private struct NowPlayingCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                HStack(spacing: 6) {
                     SectionLabel(text: "Now Playing")
+                    if let app = media.nowPlaying?.player.flatMap(PlayerApp.find) {
+                        Image(nsImage: app.icon).resizable().frame(width: 13, height: 13)
+                        Text(app.name).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+                            .lineLimit(1)
+                    }
                     Spacer()
                     outputMenu
                 }
@@ -35,9 +40,13 @@ private struct NowPlayingCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(playing.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                            Text(playing.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                            Text(playing.artist.isEmpty ? playing.album : playing.artist)
+                                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                             Waveform(isPlaying: playing.isPlaying).frame(height: 14).padding(.top, 4)
                         }
+                    }
+                    if playing.duration != nil {
+                        PlaybackProgress(playing: playing)
                     }
                     HStack(spacing: 6) {
                         Spacer()
@@ -71,6 +80,53 @@ private struct NowPlayingCard: View {
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         .help("Audio output")
         .accessibilityLabel("Audio output")
+    }
+}
+
+/// Elapsed and total time with a bar, ticking once a second while playing.
+private struct PlaybackProgress: View {
+    let playing: NowPlaying
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let duration = playing.duration ?? 0
+            let position = playing.position(at: context.date) ?? 0
+            HStack(spacing: 8) {
+                Text(PlaybackTime.format(position))
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.15))
+                        Capsule().fill(Color.white.opacity(0.8))
+                            .frame(width: duration > 0 ? proxy.size.width * position / duration : 0)
+                    }
+                }
+                .frame(height: 3)
+                Text(PlaybackTime.format(duration))
+            }
+            .font(.system(size: 9.5, weight: .medium).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.5))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(PlaybackTime.format(position)) of \(PlaybackTime.format(duration))")
+        }
+    }
+}
+
+/// The app behind a bundle id, for the Now Playing label. Browsers' installed web apps (YouTube
+/// Music as a Chrome app) have their own bundle ids, so they show under their own name.
+struct PlayerApp {
+    let name: String
+    let icon: NSImage
+
+    @MainActor private static var cache: [String: PlayerApp?] = [:]
+
+    @MainActor static func find(_ bundleID: String) -> PlayerApp? {
+        if let cached = cache[bundleID] { return cached }
+        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { url in
+            PlayerApp(name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
+                      icon: NSWorkspace.shared.icon(forFile: url.path))
+        }
+        cache[bundleID] = app
+        return app
     }
 }
 
