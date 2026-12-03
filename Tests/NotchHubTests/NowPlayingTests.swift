@@ -86,37 +86,42 @@ struct NowPlayingPositionTests {
     }
 }
 
-struct TabSwipeTests {
-    @Test func fingersLeftTurnToTheNextPageOncePerSwipe() {
-        var swipe = TabSwipe()
-        #expect(swipe.feed(fingerDX: 0, dy: 0, phase: .began, momentum: false) == nil)
-        #expect(swipe.feed(fingerDX: -20, dy: 1, phase: .changed, momentum: false) == nil)
-        #expect(swipe.owns)
-        #expect(swipe.feed(fingerDX: -20, dy: 0, phase: .changed, momentum: false) == 1)
-        #expect(swipe.feed(fingerDX: -80, dy: 0, phase: .changed, momentum: false) == nil)
-        #expect(swipe.feed(fingerDX: 0, dy: 0, phase: .ended, momentum: false) == nil)
+struct SwipeTrackerTests {
+    private func swipe(_ moves: [(CGFloat, CGFloat)]) -> (SwipeTracker.Direction?, Bool) {
+        var tracker = SwipeTracker()
+        _ = tracker.feed(fingerDX: 0, fingerDY: 0, phase: .began, momentum: false)
+        var result: SwipeTracker.Direction?
+        for (dx, dy) in moves {
+            if let d = tracker.feed(fingerDX: dx, fingerDY: dy, phase: .changed, momentum: false) { result = d }
+        }
+        return (result, tracker.owns)
+    }
+
+    @Test func fingersLeftOncePerSwipeAndTheSwipeIsOwned() {
+        var tracker = SwipeTracker()
+        _ = tracker.feed(fingerDX: 0, fingerDY: 0, phase: .began, momentum: false)
+        #expect(tracker.feed(fingerDX: -20, fingerDY: 1, phase: .changed, momentum: false) == nil)
+        #expect(tracker.owns)
+        #expect(tracker.feed(fingerDX: -20, fingerDY: 0, phase: .changed, momentum: false) == .left)
+        #expect(tracker.feed(fingerDX: -80, fingerDY: 0, phase: .changed, momentum: false) == nil)
+        #expect(tracker.feed(fingerDX: 0, fingerDY: 0, phase: .ended, momentum: false) == nil)
         // Momentum after the swipe still belongs to it.
-        #expect(swipe.feed(fingerDX: -30, dy: 0, phase: .other, momentum: true) == nil)
-        #expect(swipe.owns)
+        #expect(tracker.feed(fingerDX: -30, fingerDY: 0, phase: .other, momentum: true) == nil)
+        #expect(tracker.owns)
     }
 
-    @Test func fingersRightGoBack() {
-        var swipe = TabSwipe()
-        _ = swipe.feed(fingerDX: 0, dy: 0, phase: .began, momentum: false)
-        #expect(swipe.feed(fingerDX: 40, dy: 0, phase: .changed, momentum: false) == -1)
+    @Test func eachDirection() {
+        #expect(swipe([(40, 0)]).0 == .right)
+        #expect(swipe([(0, -40)]) == (.up, false))  // vertical swipes are reported but not owned
+        #expect(swipe([(2, 40)]) == (.down, false))
     }
 
-    @Test func verticalScrollsAreLeftToLists() {
-        var swipe = TabSwipe()
-        _ = swipe.feed(fingerDX: 0, dy: 0, phase: .began, momentum: false)
-        #expect(swipe.feed(fingerDX: 3, dy: 12, phase: .changed, momentum: false) == nil)
-        #expect(!swipe.owns)
-        // Drifting sideways later doesn't take over a scroll that started vertical.
-        #expect(swipe.feed(fingerDX: -60, dy: 0, phase: .changed, momentum: false) == nil)
-        #expect(!swipe.owns)
-        // A new gesture starts fresh.
-        _ = swipe.feed(fingerDX: 0, dy: 0, phase: .began, momentum: false)
-        #expect(swipe.feed(fingerDX: -40, dy: 0, phase: .changed, momentum: false) == 1)
+    @Test func theAxisIsDecidedEarly() {
+        // Starts vertical, then drifts sideways: still vertical, never a page turn.
+        let (direction, owned) = swipe([(3, 12), (-60, 0)])
+        #expect(direction == nil && !owned)
+        // A short scroll is nothing.
+        #expect(swipe([(0, 10)]).0 == nil)
     }
 }
 

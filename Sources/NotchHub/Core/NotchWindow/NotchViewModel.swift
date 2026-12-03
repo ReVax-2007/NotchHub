@@ -95,32 +95,33 @@ final class NotchViewModel {
     }
 }
 
-/// Turns a two-finger trackpad swipe into one page change. The first few points of movement
-/// decide the axis: a horizontal swipe belongs to the notch, a vertical one to the list under
-/// the pointer. Mouse wheels (no gesture phases) are left alone.
-struct TabSwipe {
+/// Turns a two-finger trackpad swipe into one direction, once per swipe. The first few points of
+/// movement decide the axis. A horizontal swipe belongs to the notch (page turns, track skips):
+/// `owns` is then true, so its events don't scroll what's under the pointer. A vertical swipe is
+/// still reported, but its events pass through, because lists scroll vertically. Mouse wheels (no
+/// gesture phases) are left alone by the caller.
+struct SwipeTracker {
     enum Phase { case began, changed, ended, other }
+    /// Which way the fingers moved.
+    enum Direction { case left, right, up, down }
 
-    /// Movement before the axis is decided, and before a horizontal swipe turns the page.
+    /// Movement before the axis is decided, and before the swipe counts.
     static let axisDistance: CGFloat = 6
-    static let pageDistance: CGFloat = 36
+    static let swipeDistance: CGFloat = 36
 
     private var dx: CGFloat = 0
     private var dy: CGFloat = 0
     private var horizontal: Bool?
-    private var turned = false
+    private var reported = false
 
-    /// True while a horizontal swipe is in progress, so its events (momentum included) should not
-    /// reach the views underneath.
     private(set) var owns = false
 
-    /// `fingerDX` is the fingers' movement, positive to the right. Returns +1 for the next page
-    /// (fingers moving left, as when pushing a page away) or -1 for the previous one, once per swipe.
-    mutating func feed(fingerDX: CGFloat, dy: CGFloat, phase: Phase, momentum: Bool) -> Int? {
+    /// `fingerDX` and `fingerDY` are the fingers' movement, positive to the right and downward.
+    mutating func feed(fingerDX: CGFloat, fingerDY: CGFloat, phase: Phase, momentum: Bool) -> Direction? {
         if momentum { return nil }
         switch phase {
         case .began:
-            self = TabSwipe()
+            self = SwipeTracker()
         case .ended, .other:
             horizontal = nil
             return nil
@@ -128,13 +129,15 @@ struct TabSwipe {
             break
         }
         dx += fingerDX
-        self.dy += dy
-        if horizontal == nil, max(abs(dx), abs(self.dy)) >= Self.axisDistance {
-            horizontal = abs(dx) > abs(self.dy) * 1.5
+        dy += fingerDY
+        if horizontal == nil, max(abs(dx), abs(dy)) >= Self.axisDistance {
+            horizontal = abs(dx) > abs(dy) * 1.5
             owns = horizontal == true
         }
-        guard horizontal == true, !turned, abs(dx) >= Self.pageDistance else { return nil }
-        turned = true
-        return dx < 0 ? 1 : -1
+        guard let horizontal, !reported else { return nil }
+        let distance = horizontal ? dx : dy
+        guard abs(distance) >= Self.swipeDistance else { return nil }
+        reported = true
+        return horizontal ? (dx < 0 ? .left : .right) : (dy < 0 ? .up : .down)
     }
 }

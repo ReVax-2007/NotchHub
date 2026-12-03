@@ -46,7 +46,7 @@ The bridge can already send commands. Add a "seek <seconds>" command that calls 
 MediaRemote reports one "now playing" app. When a video and Spotify both have sessions, you can't reach the other one.
 **Fix:** list clients with `MRMediaRemoteGetNowPlayingClients` in the bridge, and add a source menu next to the output menu.
 
-### G3. Track controls from the closed notch (S)
+### G3. Track controls from the closed notch (S) — done 3 December as a swipe over the notch (open or closed). A click on the closed notch can't work: hovering opens the tray first
 While something plays, a swipe over the closed notch could skip to the next or previous track, and a click on the artwork could play or pause. `TabSwipe` already does the gesture work.
 
 ### G4. Check the bridge in CI (S) — done 3 December: `BridgeTests` runs the library under perl
@@ -67,7 +67,7 @@ For browser video, a button that asks the browser to enter picture-in-picture. C
 ### H2. ← and → keys to change page (S) — done 3 December; the Menu Bar search keeps its arrows
 `handleKey` (`NotchWindowController.swift`) already handles 1 to 4. Add the arrow keys when no text field has focus.
 
-### H3. Close the tray with an upward swipe (S)
+### H3. Close the tray with an upward swipe (S) — done 3 December over the top strip, where nothing scrolls; swipe down on the closed notch opens it
 A two-finger swipe up over the tray, with the axis decided the same way, would close it. This is the counterpart to the hover that opens it.
 
 ### H4. Volume and brightness overlays in the notch (L)

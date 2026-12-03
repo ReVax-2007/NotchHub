@@ -15,7 +15,9 @@ final class NotchWindowController {
     private var pollTimer: Timer?
     private var dragChangeCount = NSPasteboard(name: .drag).changeCount
     private var openMenus = 0
-    private var swipe = TabSwipe()
+    private var swipe = SwipeTracker()
+    /// Where the pointer was when the current swipe began: it decides what the swipe does.
+    private var swipeStart: CGPoint?
 
     /// Identity plus geometry: the panel is built for one exact frame and notch.
     let screenKey: String
@@ -181,22 +183,55 @@ final class NotchWindowController {
         }
     }
 
-    /// Returns true when the event belongs to a page swipe and should not scroll anything.
+    /// Two-finger swipes, decided by where the swipe began:
+    /// - on the notch itself, open or closed, while something plays: left for the next track,
+    ///   right for the previous one;
+    /// - anywhere else on the open tray: left and right turn the page;
+    /// - up over the tray's top band closes it, and down on the closed notch opens it.
+    /// Returns true when the event belongs to the swipe and should not scroll anything.
     private func handleScroll(_ event: NSEvent) -> Bool {
-        guard model.isExpanded, event.window === panel, event.hasPreciseScrollingDeltas else { return false }
-        let phase: TabSwipe.Phase = switch event.phase {
+        guard event.window === panel, event.hasPreciseScrollingDeltas else { return false }
+        let phase: SwipeTracker.Phase = switch event.phase {
         case .began: .began
         case .changed: .changed
         case .ended, .cancelled: .ended
         default: .other
         }
-        // With natural scrolling the deltas follow the fingers; otherwise they're reversed.
-        let fingerDX = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
-        if let step = swipe.feed(fingerDX: fingerDX, dy: event.scrollingDeltaY, phase: phase,
-                                 momentum: event.momentumPhase != []) {
-            model.turnPage(forward: step > 0)
+        if phase == .began { swipeStart = NSEvent.mouseLocation }
+        let start = swipeStart ?? NSEvent.mouseLocation
+        let onNotch = collapsedRect.contains(start)
+        if !model.isExpanded {
+            guard onNotch else { return false }
+            if phase == .began { hoverWork?.cancel(); hoverWork = nil }  // don't pop open mid-swipe
         }
-        return swipe.owns
+        // With natural scrolling the deltas follow the fingers; otherwise they're reversed.
+        let natural = event.isDirectionInvertedFromDevice
+        let direction = swipe.feed(fingerDX: natural ? event.scrollingDeltaX : -event.scrollingDeltaX,
+                                   fingerDY: natural ? event.scrollingDeltaY : -event.scrollingDeltaY,
+                                   phase: phase, momentum: event.momentumPhase != [])
+        switch direction {
+        case .left?, .right?:
+            if onNotch, services.media.nowPlaying != nil {
+                direction == .left ? services.media.next() : services.media.previous()
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            } else if model.isExpanded {
+                model.turnPage(forward: direction == .left)
+            }
+        case .up?:
+            if model.isExpanded, headerBand.contains(start) { collapse() }
+        case .down?:
+            if !model.isExpanded { expand(tab: nil) }
+        case nil:
+            break
+        }
+        return swipe.owns || (!model.isExpanded && onNotch)
+    }
+
+    /// The open tray's top strip, beside and under the hardware notch, where nothing scrolls.
+    private var headerBand: CGRect {
+        let tray = model.geometry.screenRect(forShapeSize: NotchViewModel.expandedSize)
+        let height = max(model.geometry.notchRect.height, 30) + 14
+        return CGRect(x: tray.minX, y: tray.maxY - height, width: tray.width, height: height + 8)
     }
 
     /// Returns true when the key was handled and should not reach the focused view.
