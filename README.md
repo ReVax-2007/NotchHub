@@ -110,6 +110,25 @@ Each hook runs NotchHub's own binary with `--agent-hook`. It reads the event fro
 - **Codex CLI**: the newest `rate_limits` snapshot in `~/.codex/sessions` and `~/.codex/archived_sessions`. These are the server's own percentages and reset times.
 - **Antigravity**: its language server's `GetUserStatus` on 127.0.0.1. The port and CSRF token are read from the running process. This endpoint is undocumented and may change.
 
+## Resource budget
+
+Measured on 3 December 2026 on an M-series MacBook, averaged over 20 to 30 seconds:
+
+| | CPU | Memory |
+|---|---|---|
+| NotchHub, closed, an agent working (pulsing dot) | 0.4% | about 38 MB |
+| Now Playing bridge (`perl`) | 0.0% | about 7 MB |
+
+The budget is under 1% CPU while the notch is closed. Looping animations (the pulsing dot, the alert bell and the waveform) run in Core Animation (`LayerAnimations.swift`). Before that change, a single pulsing dot cost 6.6% CPU, because SwiftUI re-laid out the whole notch on every frame. Expect a short burst of work for about 15 seconds after launch, while the menu bar is scanned.
+
+To measure again:
+
+```sh
+p=$(pgrep -x NotchHub); a=$(ps -o time= -p $p); sleep 30; ps -o time= -p $p
+```
+
+Take the second time minus the first, divide by 30 seconds, and that's the average CPU.
+
 ## Known limits
 
 - Now Playing shows whatever the system's Now Playing shows: Music, Spotify, YouTube and YouTube Music in a browser, podcasts and video players. It includes the source app, artwork, position and controls.

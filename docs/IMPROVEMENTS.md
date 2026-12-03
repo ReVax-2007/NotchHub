@@ -49,10 +49,10 @@ MediaRemote reports one "now playing" app. When a video and Spotify both have se
 ### G3. Track controls from the closed notch (S)
 While something plays, a swipe over the closed notch could skip to the next or previous track, and a click on the artwork could play or pause. `TabSwipe` already does the gesture work.
 
-### G4. Check the bridge in CI (S)
+### G4. Check the bridge in CI (S) — done 3 December: `BridgeTests` runs the library under perl
 If a macOS update stops perl from loading the library, Now Playing quietly falls back to Music and Spotify. Add a test that runs the library under perl and expects a JSON line within five seconds. The runner has nothing playing, so the line is `{"playing":false}`. Also log every time the app has to use the fallback.
 
-### G5. Remove the AppleScript path once the bridge has held up (S)
+### G5. Remove the AppleScript path once the bridge has held up (S) — counting started: `defaults read dev.notchhub.NotchHub mediaFallbacks`
 `ScriptedPlayer` is now only a fallback. Count fallback uses, as E2 does for menu bar moves. If the count stays at 0 through the next macOS release, delete the notification observers and the launch-time AppleScript read. Keep only the Spotify artwork request.
 
 ### G6. Video picture-in-picture shortcut (M)
@@ -77,10 +77,10 @@ A common notch-app feature: replace macOS's centre-screen volume and brightness 
 
 ## I. Reliability and performance
 
-### I1. CPU and memory budget (S)
+### I1. CPU and memory budget (S) — done 3 December: idle went from 6.6% to 0.4% CPU by moving looping animations to Core Animation; budget in the README
 NotchHub runs two processes now (the app and the perl bridge). Measure them while idle and while playing (`top -l`), set a budget (for example under 1% CPU idle) and record it in the README. Then check the 30 fps waveform `TimelineView`: it should pause when the tray is closed.
 
-### I2. Snapshot renders in CI (S)
+### I2. Snapshot renders in CI (S) — done 3 December: every CI run uploads `notch-snapshots`, drawn through a real hosting view so scroll views and menus render
 `SnapshotRender.swift` renders the notch with `ImageRenderer`, but only when asked. Run it in CI and upload the PNGs as an artifact, so every change to the layout can be seen in the pull request. Right now nobody checks the UI by eye before release.
 
 ### I3. Crash and hang reports (M)

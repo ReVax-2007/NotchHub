@@ -24,3 +24,11 @@ jobs:
         run: scripts/test.sh
       - name: Release build
         run: INSTALL=0 scripts/bundle.sh
+      # Pictures of every notch state, so a layout change can be seen on the run's page.
+      - name: Notch snapshots
+        run: NOTCHHUB_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" scripts/test.sh --filter SnapshotRender
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notch-snapshots
+          path: ${{ runner.temp }}/snapshots
+          if-no-files-found: error

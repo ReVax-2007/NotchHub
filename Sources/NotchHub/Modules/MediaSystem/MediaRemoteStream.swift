@@ -71,7 +71,7 @@ final class MediaRemoteStream {
         return candidates.compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    static let perlScript = """
+    nonisolated static let perlScript = """
     use DynaLoader;
     my $h = DynaLoader::dl_load_file($ARGV[0], 0) or die DynaLoader::dl_error();
     my $s = DynaLoader::dl_find_symbol($h, "notchhub_now_playing_stream") or die DynaLoader::dl_error();

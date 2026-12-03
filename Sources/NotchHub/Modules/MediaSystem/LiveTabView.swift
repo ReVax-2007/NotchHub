@@ -152,30 +152,6 @@ struct PlayerApp {
     }
 }
 
-/// Animated level bars. macOS gives no tap on another app's audio without a capture
-/// permission, so this follows the playback state rather than the actual signal.
-/// Decorative bars that follow the play state (apps can't read the audio signal).
-struct Waveform: View {
-    let isPlaying: Bool
-    var bars = 14
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isPlaying || reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0..<bars, id: \.self) { i in
-                    let phase = sin(t * (3 + Double(i % 5) * 0.7) + Double(i) * 1.3)
-                    Capsule().fill(Color.white.opacity(0.75))
-                        .frame(width: 2.5, height: isPlaying ? 4 + 10 * abs(phase) : 3)
-                }
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 private struct ClipboardCard: View {
     @Environment(ClipboardService.self) private var clipboard
     @State private var showNotes = false

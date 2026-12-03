@@ -24,6 +24,8 @@ enum SettingsKey {
     static let limitNotifications = "limitNotifications"
     /// How often a menu bar move needed the ⌘-drag fallback (see MenuBarManager.move).
     static let menuBarDragFallbacks = "menuBarDragFallbacks"
+    /// How often Now Playing had to fall back to Music and Spotify (see MediaService).
+    static let mediaFallbacks = "mediaFallbacks"
 }
 
 enum UsageSettings {

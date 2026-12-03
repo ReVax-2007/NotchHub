@@ -3,6 +3,23 @@ import SwiftUI
 import Testing
 @testable import NotchHub
 
+/// Draws a view through a real NSHostingView in a window, in dark appearance. ImageRenderer
+/// can't draw AppKit-backed controls (scroll views, menus, pickers) and shows placeholders.
+@MainActor
+func write(_ view: some View, size: CGSize, to url: URL) throws {
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless],
+                          backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: .darkAqua)
+    let host = NSHostingView(rootView: view)
+    host.frame = NSRect(origin: .zero, size: size)
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.3))  // let lazy grids and async images settle
+    let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: rep)
+    try rep.representation(using: .png, properties: [:])?.write(to: url)
+}
+
 /// Renders the notch in each state to PNGs for visual review. Opt-in:
 /// `NOTCHHUB_SNAPSHOT_DIR=/some/dir scripts/test.sh --filter Snapshot`
 @MainActor
@@ -10,6 +27,7 @@ struct SnapshotRender {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NOTCHHUB_SNAPSHOT_DIR"] != nil))
     func renderAllStates() async throws {
         let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["NOTCHHUB_SNAPSHOT_DIR"]!)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         _ = NSApplication.shared
         let services = AppServices()
         services.usage.refresh()
@@ -33,11 +51,7 @@ struct SnapshotRender {
             let view = NotchRootView(model: model).withServices(services)
                 .frame(width: panel.width, height: panel.height)
                 .background(Color(white: 0.55))  // stand-in for a desktop so the shape reads
-            let renderer = ImageRenderer(content: view)
-            renderer.scale = 2
-            let image = try #require(renderer.nsImage)
-            let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
-            try rep.representation(using: .png, properties: [:])?.write(to: dir.appending(path: "\(name).png"))
+            try write(view, size: panel.size, to: dir.appending(path: "\(name).png"))
         }
 
         try render("collapsed", expanded: false, tab: .usage)
@@ -49,7 +63,8 @@ struct SnapshotRender {
         try render("collapsed-alerts", expanded: false, tab: .usage)
         try render("usage-alerts", expanded: true, tab: .usage)
         services.agents.dismissAll()
-        services.media.apply(PlayerUpdate(title: "Song", artist: "Artist", album: "", state: "Playing", trackID: "1"), from: .music)
+        services.media.apply(NowPlayingSnapshot(bundleID: "com.apple.Safari", title: "Song", artist: "Artist", isPlaying: true,
+                                                duration: 214, elapsed: 83, timestamp: Date()))
         try render("collapsed-playing", expanded: false, tab: .usage)
         for tab in NotchTab.allCases { try render("tab\(tab.rawValue)-\(tab.title)", expanded: true, tab: tab) }
         // The menu bar grid needs Accessibility to scan; render it with this Mac's running apps.
@@ -68,10 +83,7 @@ struct SnapshotRender {
         }
         let grid = MenuBarGrid(items: items, press: { _ in }, move: { _, _ in })
             .padding(24).frame(width: 680).background(Color.black).environment(\.colorScheme, .dark)
-        let renderer = ImageRenderer(content: grid)
-        renderer.scale = 2
-        let rep = try #require(renderer.nsImage?.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
-        try rep.representation(using: .png, properties: [:])?.write(to: dir.appending(path: "menubar-grid.png"))
+        try write(grid, size: CGSize(width: 728, height: 420), to: dir.appending(path: "menubar-grid.png"))
         services.system.stop()
     }
 }

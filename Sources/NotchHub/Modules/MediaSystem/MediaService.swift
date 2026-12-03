@@ -65,6 +65,9 @@ final class MediaService {
     /// The fallback: Music and Spotify only.
     private func useScriptedPlayers() {
         stream = nil
+        // Counted so the AppleScript path can be deleted once the bridge has proven itself.
+        let defaults = UserDefaults.standard
+        defaults.set(defaults.integer(forKey: SettingsKey.mediaFallbacks) + 1, forKey: SettingsKey.mediaFallbacks)
         for player in ScriptedPlayer.allCases {
             DistributedNotificationCenter.default().addObserver(forName: player.changeNotification, object: nil, queue: .main) { [weak self] note in
                 let info = PlayerUpdate(note.userInfo ?? [:])

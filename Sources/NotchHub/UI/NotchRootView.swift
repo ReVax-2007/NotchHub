@@ -132,42 +132,34 @@ private struct ArtworkThumb: View {
 private struct AlertBadge: View {
     let alert: AgentAlerts.Alert
     let count: Int
-    @State private var pulse = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let needsInput = alert.kind == .needsInput
-        let animate = needsInput && !reduceMotion
         let color = needsInput ? UsageLevel.warning.color : UsageLevel.calm.color
-        Image(systemName: needsInput ? "bell.fill" : "checkmark")
-            .font(.system(size: 9.5, weight: .bold))
-            .foregroundStyle(color)
-            .opacity(animate && pulse ? 0.4 : 1)
-            .animation(animate ? .easeInOut(duration: 0.8).repeatForever() : .default, value: pulse)
-            .overlay(alignment: .topTrailing) {
-                if count > 1 {
-                    Text("\(count)").font(.system(size: 7, weight: .bold)).foregroundStyle(.white).offset(x: 6, y: -4)
-                }
+        LayerPulse(active: needsInput, duration: 0.8, low: 0.4) {
+            Image(systemName: needsInput ? "bell.fill" : "checkmark")
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(color)
+        }
+        .fixedSize()
+        .overlay(alignment: .topTrailing) {
+            if count > 1 {
+                Text("\(count)").font(.system(size: 7, weight: .bold)).foregroundStyle(.white).offset(x: 6, y: -4)
             }
-            .onAppear { pulse = true }
-            .help("\(alert.project): \(alert.message)")
+        }
+        .help("\(alert.project): \(alert.message)")
     }
 }
 
 private struct StatusDot: View {
     let usage: ProviderUsage
-    @State private var pulse = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let animate = usage.isActive && !reduceMotion
-        Circle()
-            .fill(UsageLevel(usage.peakFraction).color)
-            .frame(width: 6, height: 6)
-            .opacity(animate && pulse ? 0.35 : 1)
-            .animation(animate ? .easeInOut(duration: 0.9).repeatForever() : .default, value: pulse)
-            .onAppear { pulse = true }
-            .help(usage.name)
+        LayerPulse(active: usage.isActive, duration: 0.9) {
+            Circle().fill(UsageLevel(usage.peakFraction).color).frame(width: 6, height: 6)
+        }
+        .frame(width: 6, height: 6)
+        .help(usage.name)
     }
 }
 
