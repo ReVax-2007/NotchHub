@@ -9,10 +9,13 @@ struct NotchRootView: View {
     @Environment(AppShelfStore.self) private var shelf
     @Environment(AgentAlerts.self) private var agents
     @Environment(MediaService.self) private var media
+    @Environment(NotchTimer.self) private var timer
+    @Environment(VolumeWatcher.self) private var volume
     @State private var dropTargeted = false
 
     private var shapeSize: CGSize {
-        model.isExpanded ? NotchViewModel.expandedSize : model.collapsedSize(showsIndicators: !usage.attentionItems.isEmpty || !agents.alerts.isEmpty || media.isPlaying)
+        model.isExpanded ? NotchViewModel.expandedSize
+            : model.collapsedSize(showsIndicators: NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer, volume: volume))
     }
 
     var body: some View {
@@ -42,7 +45,7 @@ struct NotchRootView: View {
                 .shadow(color: .black.opacity(expanded ? 0.55 : 0), radius: 24, y: 12)
         )
         .contentShape(shape)
-        .onTapGesture { if !expanded { model.expand(!agents.alerts.isEmpty ? .usage : media.isPlaying ? .live : nil) } }
+        .onTapGesture { if !expanded { model.expand(!agents.alerts.isEmpty ? .usage : media.isPlaying || timer.isRunning ? .live : nil) } }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
             loadFileURLs(providers) { shelf.addFiles($0) }
             model.select(.apps, animated: false)
@@ -63,26 +66,43 @@ func loadFileURLs(_ providers: [NSItemProvider], into handler: @escaping @MainAc
     }
 }
 
-/// Collapsed: blends into the hardware notch. When an agent is running or near its limit,
-/// small ears appear on either side.
+/// When the collapsed notch grows ears. Shared by the view and the window's hit area.
+@MainActor
+enum NotchIndicators {
+    static func visible(usage: AIUsageService, agents: AgentAlerts, media: MediaService, timer: NotchTimer, volume: VolumeWatcher) -> Bool {
+        !usage.attentionItems.isEmpty || !agents.alerts.isEmpty || media.isPlaying || timer.isRunning || volume.isShowing
+    }
+}
+
+/// Collapsed: blends into the hardware notch. When something needs a glance (an agent, a limit,
+/// music, a timer, a volume change), small ears appear on either side.
 private struct CollapsedNotchView: View {
     let geometry: NotchGeometry
     @Environment(AIUsageService.self) private var usage
     @Environment(AgentAlerts.self) private var agents
     @Environment(MediaService.self) private var media
+    @Environment(NotchTimer.self) private var timer
+    @Environment(VolumeWatcher.self) private var volume
 
     var body: some View {
         let items = usage.attentionItems
-        if !items.isEmpty || agents.mostUrgent != nil || media.isPlaying {
+        if NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer, volume: volume) {
             HStack(spacing: 0) {
                 Group {
-                    if let alert = agents.mostUrgent {
+                    if volume.isShowing {
+                        Image(systemName: volume.symbol).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                    } else if let alert = agents.mostUrgent {
                         AlertBadge(alert: alert, count: agents.alerts.count)
                     } else if media.isPlaying {
                         ArtworkThumb(image: media.nowPlaying?.artwork)
-                    } else {
+                    } else if !items.isEmpty {
                         HStack(spacing: 4) {
                             ForEach(items) { StatusDot(usage: $0) }
+                        }
+                    } else if timer.isRunning {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(NotchTimer.short(timer.remaining(at: context.date)))
+                                .font(.system(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(.white.opacity(0.85))
                         }
                     }
                 }
@@ -90,13 +110,16 @@ private struct CollapsedNotchView: View {
                 Spacer(minLength: geometry.notchRect.width)
                 let peak = items.map(\.peakFraction).max() ?? 0
                 ZStack {
-                    if media.isPlaying {
+                    if volume.isShowing {
+                        EarRing(fraction: volume.muted ? 0 : Double(volume.level), color: .white)
+                    } else if timer.isRunning {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            EarRing(fraction: timer.fraction(at: context.date), color: UsageLevel.warning.color)
+                        }
+                    } else if media.isPlaying {
                         Waveform(isPlaying: true, bars: 4).frame(width: 16, height: 12)
                     } else if !items.isEmpty {
-                    Circle().stroke(Color.white.opacity(0.15), lineWidth: 2.5)
-                    Circle().trim(from: 0, to: peak)
-                        .stroke(UsageLevel(peak).color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+                        EarRing(fraction: peak, color: UsageLevel(peak).color)
                     }
                 }
                 .frame(width: 12, height: 12)
@@ -104,9 +127,26 @@ private struct CollapsedNotchView: View {
             }
             .frame(maxHeight: .infinity)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel((agents.alerts.map { "\($0.project): \($0.message)" }
-                + [media.isPlaying ? media.nowPlaying.map { "Playing \($0.title)" } : nil].compactMap { $0 }
-                + items.map { "\($0.name) \(Int($0.peakFraction * 100)) percent" }).joined(separator: ", "))
+            .accessibilityLabel(([volume.isShowing ? "Volume \(volume.muted ? 0 : Int(volume.level * 100)) percent" : nil]
+                + agents.alerts.map { "\($0.project): \($0.message)" }
+                + [media.isPlaying ? media.nowPlaying.map { "Playing \($0.title)" } : nil]
+                + [timer.isRunning ? "Timer, \(NotchTimer.format(timer.remaining(at: .now))) left" : nil]
+                + items.map { "\($0.name) \(Int($0.peakFraction * 100)) percent" }).compactMap { $0 }.joined(separator: ", "))
+        }
+    }
+}
+
+/// The right ear's progress ring: a limit's use, a timer's time left, or the volume.
+private struct EarRing: View {
+    let fraction: Double
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.15), lineWidth: 2.5)
+            Circle().trim(from: 0, to: min(max(fraction, 0), 1))
+                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
         }
     }
 }

@@ -44,7 +44,6 @@ enum LimitThresholds {
 final class LimitNotifier {
     private static let storeKey = "limitNotificationsSent"
     private var notified: Set<String> = Set(UserDefaults.standard.stringArray(forKey: storeKey) ?? [])
-    private var authorized: Bool?
 
     func check(_ usages: [ProviderUsage]) {
         guard UserDefaults.standard.object(forKey: SettingsKey.limitNotifications) as? Bool ?? true else { return }
@@ -58,6 +57,22 @@ final class LimitNotifier {
     }
 
     private func post(_ crossings: [LimitThresholds.Crossing]) async {
+        for crossing in crossings {
+            await LocalNotifications.post(
+                id: crossing.key,
+                title: "\(crossing.provider): \(Int((crossing.fraction * 100).rounded()))% of \(crossing.window.lowercased()) limit",
+                body: crossing.resetsAt.map { "Resets \($0.formatted(.relative(presentation: .named)))." } ?? "",
+                sound: crossing.level >= 0.95)
+        }
+    }
+}
+
+/// Posts a notification, asking for permission the first time.
+@MainActor
+enum LocalNotifications {
+    private static var authorized: Bool?
+
+    static func post(id: String, title: String, body: String = "", sound: Bool) async {
         // UserNotifications needs a real app bundle; tests run without one.
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         let center = UNUserNotificationCenter.current()
@@ -65,15 +80,11 @@ final class LimitNotifier {
             authorized = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         }
         guard authorized == true else { return }
-        for crossing in crossings {
-            let content = UNMutableNotificationContent()
-            content.title = "\(crossing.provider): \(Int((crossing.fraction * 100).rounded()))% of \(crossing.window.lowercased()) limit"
-            if let resets = crossing.resetsAt {
-                content.body = "Resets \(resets.formatted(.relative(presentation: .named)))."
-            }
-            content.sound = crossing.level >= 0.95 ? .default : nil
-            try? await center.add(UNNotificationRequest(identifier: crossing.key, content: content, trigger: nil))
-        }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = sound ? .default : nil
+        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }
 

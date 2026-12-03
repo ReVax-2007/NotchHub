@@ -12,11 +12,20 @@ final class AppServices {
     let clipboard = ClipboardService()
     let system = SystemMonitor()
     let agents = AgentAlerts()
+    let calendar = CalendarService()
+    let timer = NotchTimer()
+    let volume = VolumeWatcher()
+
+    /// Whether the collapsed notch grows ears: something needs a glance.
+    var showsIndicators: Bool {
+        NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer, volume: volume)
+    }
 
     func start() {
         usage.start()
         clipboard.start()
         media.start()
+        volume.start()
         // Ready the grid before the first hover, once macOS has laid the menu bar out.
         Task {
             try? await Task.sleep(for: .seconds(1.5))
@@ -34,6 +43,9 @@ extension View {
             .environment(s.clipboard)
             .environment(s.system)
             .environment(s.agents)
+            .environment(s.calendar)
+            .environment(s.timer)
+            .environment(s.volume)
     }
 }
 

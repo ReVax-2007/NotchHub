@@ -4,5 +4,7 @@
 <dict>
     <!-- The hardened runtime blocks Apple Events unless this is set: Now Playing scripts Music and Spotify. -->
     <key>com.apple.security.automation.apple-events</key><true/>
+    <!-- And this for EventKit: the Live tab shows the next calendar event. -->
+    <key>com.apple.security.personal-information.calendars</key><true/>
 </dict>
 </plist>

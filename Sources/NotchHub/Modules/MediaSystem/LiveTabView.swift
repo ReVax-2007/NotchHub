@@ -5,7 +5,96 @@ struct LiveTabView: View {
         HStack(spacing: 10) {
             NowPlayingCard().frame(maxWidth: .infinity)
             ClipboardCard().frame(maxWidth: .infinity)
-            SystemCard().frame(width: 170)
+            TodayCard().frame(width: 178)
+            SystemCard().frame(width: 164)
+        }
+    }
+}
+
+/// The next calendar event and a timer.
+private struct TodayCard: View {
+    @Environment(CalendarService.self) private var calendar
+    @Environment(NotchTimer.self) private var timer
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Today")
+                event.frame(maxHeight: .infinity, alignment: .top)
+                Divider().overlay(Color.white.opacity(0.08))
+                timerRow
+            }
+        }
+        .onAppear { calendar.start() }
+        .onDisappear { calendar.stop() }
+    }
+
+    @ViewBuilder private var event: some View {
+        switch calendar.access {
+        case .notAsked, .denied:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(calendar.access == .notAsked ? "See your next meeting here, with a Join button."
+                     : "Calendar access is off.")
+                    .font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
+                Button(calendar.access == .notAsked ? "Show Calendar" : "Open Settings…") { calendar.requestAccess() }
+                    .controlSize(.small)
+            }
+        case .allowed:
+            if let next = calendar.next {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    HStack(alignment: .top, spacing: 7) {
+                        Capsule().fill(Color(nsColor: next.calendarColor ?? .systemBlue)).frame(width: 3)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(next.title).font(.system(size: 11.5, weight: .semibold)).lineLimit(2)
+                            Text(CalendarMath.when(next, now: context.date))
+                                .font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.55))
+                            if let link = next.link {
+                                Button { NSWorkspace.shared.open(link) } label: {
+                                    Label("Join", systemImage: "video.fill").font(.system(size: 10.5, weight: .semibold))
+                                        .padding(.horizontal, 8).frame(height: 20)
+                                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                                }
+                                .buttonStyle(PressScaleStyle()).padding(.top, 2)
+                                .help(link.host() ?? "Join")
+                            }
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentShape(Rectangle())
+                    .onTapGesture { calendar.open(next) }
+                    .help("Show in Calendar")
+                }
+            } else {
+                EmptyStateLabel(symbol: "calendar", text: "Nothing in the next 24 hours")
+            }
+        }
+    }
+
+    @ViewBuilder private var timerRow: some View {
+        if timer.isRunning {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                HStack(spacing: 6) {
+                    Image(systemName: "timer").foregroundStyle(UsageLevel.warning.color)
+                    Text(NotchTimer.format(timer.remaining(at: context.date))).monospacedDigit()
+                    Spacer(minLength: 0)
+                    IconButton(symbol: "plus", label: "Add 5 minutes", size: 10) { timer.extend(by: 300) }
+                    IconButton(symbol: "xmark", label: "Stop timer", size: 10) { timer.cancel() }
+                }
+                .font(.system(size: 12, weight: .semibold))
+            }
+        } else {
+            HStack(spacing: 4) {
+                Image(systemName: "timer").font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5))
+                ForEach(NotchTimer.presets, id: \.self) { minutes in
+                    Button { timer.start(seconds: TimeInterval(minutes * 60)) } label: {
+                        Text("\(minutes)").font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                            .frame(maxWidth: .infinity).frame(height: 20)
+                            .background(Capsule().fill(Color.white.opacity(0.08)))
+                    }
+                    .buttonStyle(PressScaleStyle())
+                    .help("Start a \(minutes)-minute timer")
+                }
+            }
         }
     }
 }
@@ -291,11 +380,23 @@ private struct SystemCard: View {
                 metric("CPU", value: "\(Int(system.cpu * 100))%", fraction: system.cpu)
                 metric("Memory", value: ByteFormat.memory(system.memoryUsed),
                        fraction: Double(system.memoryUsed) / Double(max(system.memoryTotal, 1)))
-                VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
                     Label(ByteFormat.rate(system.download), systemImage: "arrow.down")
                     Label(ByteFormat.rate(system.upload), systemImage: "arrow.up")
                 }
-                .font(.system(size: 10.5)).monospacedDigit().foregroundStyle(.white.opacity(0.75))
+                .labelStyle(TightLabel())
+                .font(.system(size: 10)).monospacedDigit().foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                ForEach(system.devices.prefix(2)) { device in
+                    HStack(spacing: 5) {
+                        Image(systemName: device.symbol).frame(width: 14)
+                        Text(device.name).lineLimit(1).truncationMode(.tail).foregroundStyle(.white.opacity(0.6))
+                        Spacer(minLength: 2)
+                        Text("\(device.percent)%").monospacedDigit()
+                            .foregroundStyle(device.percent <= 20 ? UsageLevel.critical.color : .white.opacity(0.85))
+                    }
+                    .font(.system(size: 10))
+                    .help(device.name)
+                }
                 Spacer(minLength: 0)
                 if let battery = system.battery { batteryView(battery) }
             }
@@ -333,5 +434,11 @@ private struct SystemCard: View {
         guard let m = b.minutesRemaining else { return b.isOnAC ? (b.isCharging ? "Charging" : "On power adapter") : "Estimating…" }
         let time = "\(m / 60)h \(String(format: "%02d", m % 60))m"
         return b.isCharging ? "\(time) to full" : "\(time) left"
+    }
+}
+
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) { configuration.icon.font(.system(size: 8, weight: .bold)); configuration.title }
     }
 }

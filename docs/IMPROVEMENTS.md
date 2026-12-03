@@ -1,7 +1,53 @@
 # NotchHub improvements
 
-Round 4 was written on 2 December 2026, after round 3 was finished. Round 3 follows it and is done, except B1, B4 and B5.
+Round 5 was written on 3 December 2026, after round 4 was finished. Rounds 4 and 3 follow it.
 Each item gives the problem, where it is, the fix and a size: **S** under an hour, **M** a few hours, **L** a day or more.
+
+# Round 5
+
+## Still open
+- **B1. Apple-issued signing certificate (needs you).** Also unblocks J4 (Focus) and N7 (weather).
+- **B4. Sparkle updates:** skipped. **B5. Universal build:** needs full Xcode.
+- **E2 and G5. Fallback counters:** both still 0 on 3 December. Delete the ⌘-drag fallback and the AppleScript path once they have stayed at 0 for two weeks.
+
+## K. Found while building round 4
+
+### K1. A running timer is lost when NotchHub quits (S)
+`NotchTimer` keeps `endsAt` in memory only, so a restart or crash drops it silently. Save `endsAt` and `duration` in UserDefaults; on launch, resume a timer that hasn't ended and announce one that ended while NotchHub was closed.
+
+### K2. Split `LiveTabView.swift` (S)
+It now holds five cards and their helpers in about 470 lines. Move each card to its own file under `Modules/MediaSystem/Live/`, as the Apps tab already does with its site views.
+
+### K3. A volume snapshot, and the timer's CPU cost (S)
+CI snapshots cover the timer but not the volume ears; add a state that sets `VolumeWatcher` directly. Then measure idle CPU with a timer running (the ear redraws once a second) against the 1% budget in the README.
+
+### K4. VoiceOver pass over the Live tab (M)
+The Today card, device rows and timer buttons have labels, but nobody has walked the tab with VoiceOver. Check the reading order, that the event's tap target is reachable, and that the timer announces time left on request.
+
+## N. Features
+
+### N1. Low battery ear (S)
+When a connected device drops to 15% or less, show its symbol in red in the closed notch's left ear for a few seconds once per device per charge. `SystemMonitor.devices` already has the numbers; the read only runs while the Live tab is open, so it needs a slow background read (every 15 minutes) too.
+
+### N2. Join from the closed notch (M)
+One minute before an event with a meeting link, show a video icon in the closed notch; clicking it opens the link. Needs a background calendar refresh (the card only reads while visible) and the hover-versus-click handling from G3.
+
+### N3. Today's agenda (S)
+Clicking the event in the Today card opens Calendar. Instead, show the rest of today's timed events in a popover, each with its Join button, and keep "Open in Calendar" at the bottom.
+
+### N4. Any timer length (S)
+Type a length in the Today card ("7", "1h30", "90s") as well as the four presets, and remember the last custom one as a fifth button.
+
+### N5. Downloads in the notch (M)
+Watch `~/Downloads` for `.download` (Safari) and `.crdownload` (Chrome) files; while one grows, show a progress ear, and when it finishes, put the file on the shelf for a minute so it can be dragged straight on.
+
+### N6. Paste as plain text (S)
+A clipboard row's right-click gets "Copy as Plain Text", which drops fonts and links from rich text, the way ⌥⇧⌘V does in some apps.
+
+### N7. Weather (M, needs B1)
+Today card: current temperature and the next rain. WeatherKit needs an App ID with the WeatherKit capability, so it waits for B1.
+
+# Round 4
 
 # Round 4
 
@@ -55,7 +101,7 @@ If a macOS update stops perl from loading the library, Now Playing quietly falls
 ### G5. Remove the AppleScript path once the bridge has held up (S) — counting started: `defaults read dev.notchhub.NotchHub mediaFallbacks`
 `ScriptedPlayer` is now only a fallback. Count fallback uses, as E2 does for menu bar moves. If the count stays at 0 through the next macOS release, delete the notification observers and the launch-time AppleScript read. Keep only the Spotify artwork request.
 
-### G6. Video picture-in-picture shortcut (M)
+### G6. Video picture-in-picture shortcut (M) — dropped 3 December: browsers start picture-in-picture only from a click inside the page (`requestPictureInPicture` needs a user gesture), so a button in the notch can't do it
 For browser video, a button that asks the browser to enter picture-in-picture. Chrome and Safari expose this through AppleScript JavaScript, which needs a one-time permission. Do this only if people ask for it.
 
 ## H. The notch itself
@@ -70,7 +116,7 @@ For browser video, a button that asks the browser to enter picture-in-picture. C
 ### H3. Close the tray with an upward swipe (S) — done 3 December over the top strip, where nothing scrolls; swipe down on the closed notch opens it
 A two-finger swipe up over the tray, with the axis decided the same way, would close it. This is the counterpart to the hover that opens it.
 
-### H4. Volume and brightness overlays in the notch (L)
+### H4. Volume and brightness overlays in the notch (L) — volume done 3 December, without the catch: a CoreAudio listener on the default output's volume and mute shows a speaker and a level ring in the ears for 1.5 s. No event tap or permission needed. The system overlay stays (hiding it needs private calls); Settings → General can turn ours off. Brightness has no public API and is left out
 A common notch-app feature: replace macOS's centre-screen volume and brightness overlay with a bar that grows out of the notch.
 **Catch:** this needs the media keys through an event tap, which needs Input Monitoring permission. The system overlay can only be hidden with private calls.
 **Recommendation:** do it only after B1, so the extra permission doesn't reset with every build.
@@ -88,16 +134,16 @@ Subscribe to MetricKit (`MXMetricManager`) and save its diagnostics to `~/Librar
 
 ## J. Features
 
-### J1. Next calendar event in the Live tab (M)
+### J1. Next calendar event in the Live tab (M) — done 3 December in a new Today card: the next timed event (or the current one, until the next is 15 min away), with a Join button for Zoom, Meet, Teams and Webex links. Click the event to open it in Calendar. Access is asked only from the card or the setup checklist
 Show the next event from EventKit, with its time and a join link when there is one, in the space under the system card. This needs calendar permission, so add a row to the setup checklist.
 
-### J2. Device batteries (S)
+### J2. Device batteries (S) — done 3 December: connected Bluetooth devices from `system_profiler` (earbuds show the lower side) and Apple's mice, keyboards and trackpads from `ioreg`, read every 5 minutes while the System card is visible. The low-battery ear is in round 5 (N1)
 Show the Mac's battery (already read by `SystemMonitor`), plus connected AirPods and other Bluetooth devices from the IOBluetooth battery properties. A low battery could also show as an ear on the closed notch.
 
-### J3. Timer in the notch (S)
+### J3. Timer in the notch (S) — done 3 December: 5, 15, 25 or 50 minutes from the Today card, +5 and stop; the closed notch shows minutes left and a ring. At the end: the Glass sound and a notification
 Start a timer from the Live tab and see it count down in the closed notch's right ear, with a notification when it ends. The ear system is already there for media and alerts.
 
-### J4. Focus mode indicator (S)
+### J4. Focus mode indicator (S) — blocked: `INFocusStatusCenter` needs the Communication Notifications entitlement, which needs an Apple-issued certificate (B1); the Focus files under `~/Library/DoNotDisturb` need Full Disk Access. Revisit after B1
 When a Focus mode is on, show a small moon in the closed notch. Reading the active Focus needs the Intents framework's `INFocusStatusCenter`, which reports only whether a Focus is on, after permission.
 
 # Round 3 (done)

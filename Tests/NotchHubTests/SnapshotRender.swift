@@ -67,6 +67,11 @@ struct SnapshotRender {
                                                 duration: 214, elapsed: 83, timestamp: Date()))
         try render("collapsed-playing", expanded: false, tab: .usage)
         for tab in NotchTab.allCases { try render("tab\(tab.rawValue)-\(tab.title)", expanded: true, tab: tab) }
+        services.media.apply(nil)
+        services.timer.start(seconds: 12 * 60 + 5)
+        try render("collapsed-timer", expanded: false, tab: .live)
+        try render("live-timer", expanded: true, tab: .live)
+        services.timer.cancel()
         // The menu bar grid needs Accessibility to scan; render it with this Mac's running apps.
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited }.prefix(14)
         var items = apps.enumerated().map { i, app in

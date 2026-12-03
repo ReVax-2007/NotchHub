@@ -15,7 +15,7 @@ scripts/release.sh         # dist/NotchHub-<version>.dmg
 
 ## Signing
 
-Every build uses the hardened runtime, with one entitlement (`Resources/NotchHub.entitlements`): Apple Events, for Now Playing. `bundle.sh` signs with the first of these it finds in your keychain:
+Every build uses the hardened runtime, with two entitlements (`Resources/NotchHub.entitlements`): Apple Events, for Now Playing, and Calendars, for the Today card. `bundle.sh` signs with the first of these it finds in your keychain:
 
 1. **Developer ID Application**: for distribution. With it, `NOTARY_PROFILE=<profile> scripts/release.sh` also notarizes and staples the DMG, so it opens on any Mac without a warning. Create the profile once with `xcrun notarytool store-credentials`.
 2. **Apple Development**: for running on your own Macs.
@@ -54,6 +54,7 @@ Settings has four tabs: General, Notch, Claude Code and Alerts. With the tray op
 | Accessibility | listing menu bar items, opening them, moving them across the divider, global Esc |
 | Screen Recording | real images of menu bar items (falls back to app icons) |
 | Automation (Music, Spotify) | the current track at launch, artwork and playback controls |
+| Calendars | the next event and its meeting link in the Today card; asked only when you click Show Calendar |
 
 An ad-hoc build pins its requirement to the bundle identifier, so permissions survive rebuilds. The tradeoff: anything signed as `dev.notchhub.NotchHub` on this Mac would match those grants. A certificate (see Signing) removes that.
 
@@ -96,6 +97,16 @@ The Apps tab has a **Sites** row for websites you visit often. Click a site to o
 - **Icons:** each site's icon is downloaded from that site once and kept in `~/Library/Application Support/NotchHub/site-icons`. Until it arrives, or if the site has none, the tile shows the name's first letter.
 
 Shelf files have AirDrop, Compress (a zip beside the file, added to the shelf) and Copy Path, on each file and for the whole shelf. The clipboard list has a search field, and Pin keeps an item at the top across restarts. Only pinned text and file references are written to disk (`clipboard-pins.json`); images and everything else stay in memory.
+
+## Today, timer and volume
+
+The Live tab's **Today** card shows your next calendar event: the one in progress, or the next one once it's 15 minutes away. Zoom, Meet, Teams and Webex links get a **Join** button; click the event to open it in Calendar. All-day, cancelled and declined events are skipped, and events never leave the Mac.
+
+Under it, start a 5, 15, 25 or 50-minute timer. While it runs, the closed notch shows the minutes left and a ring; **+** adds five minutes. At the end NotchHub plays a sound and posts a notification.
+
+The System card lists connected Bluetooth devices' charge (AirPods, headphones, Apple's mice, keyboards and trackpads), read every five minutes while it's on screen.
+
+When the volume or mute changes, the closed notch shows a speaker and the level for a moment. macOS's own volume overlay still appears; Settings → General turns NotchHub's off.
 
 ## Claude Code alerts
 

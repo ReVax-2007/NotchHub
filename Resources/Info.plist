@@ -13,6 +13,7 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>NotchHub shows your next event and its meeting link in the Live tab. Events stay on this Mac.</string>
     <key>NSAppleEventsUsageDescription</key><string>NotchHub reads the current track from Music and Spotify and sends play, pause and skip.</string>
 </dict>
 </plist>

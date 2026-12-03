@@ -26,6 +26,8 @@ enum SettingsKey {
     static let menuBarDragFallbacks = "menuBarDragFallbacks"
     /// How often Now Playing had to fall back to Music and Spotify (see MediaService).
     static let mediaFallbacks = "mediaFallbacks"
+    /// Show volume and mute changes in the collapsed notch.
+    static let volumeInNotch = "volumeInNotch"
 }
 
 enum UsageSettings {

@@ -41,11 +41,14 @@ final class SystemMonitor {
     private(set) var download: Double = 0
     private(set) var upload: Double = 0
     private(set) var battery: BatteryStatus?
+    /// Bluetooth devices' charge, read every five minutes while visible (system_profiler is slow).
+    private(set) var devices: [DeviceBattery] = []
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastTicks: CPUTicks?
     @ObservationIgnored private var lastNet: (rx: UInt64, tx: UInt64, at: Date)?
     @ObservationIgnored private var subscribers = 0
+    @ObservationIgnored private var devicesReadAt: Date?
 
     /// Reference-counted so every visible view can start/stop without stopping another.
     func start() {
@@ -81,6 +84,10 @@ final class SystemMonitor {
         }
         lastNet = (net.rx, net.tx, now)
         battery = Self.readBattery()
+        if devicesReadAt.map({ now.timeIntervalSince($0) > 300 }) ?? true {
+            devicesReadAt = now
+            Task { devices = await DeviceBatteries.read() }
+        }
     }
 
     private static func readTicks() -> CPUTicks? {

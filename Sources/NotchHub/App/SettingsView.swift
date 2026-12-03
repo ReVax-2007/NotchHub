@@ -20,6 +20,7 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     let openSetup: () -> Void
     @AppStorage(SettingsKey.hotKeyEnabled) private var hotKeyEnabled = true
+    @AppStorage(SettingsKey.volumeInNotch) private var volumeInNotch = true
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -28,6 +29,7 @@ private struct GeneralSettings: View {
             Section {
                 Toggle("Open at login", isOn: Binding(get: { launchAtLogin }, set: { setLaunchAtLogin($0) }))
                 Toggle("Open the tray with \(GlobalHotKey.description)", isOn: $hotKeyEnabled)
+                Toggle("Show volume changes in the notch", isOn: $volumeInNotch)
                 if let loginError {
                     Text(loginError).foregroundStyle(.red)
                 }

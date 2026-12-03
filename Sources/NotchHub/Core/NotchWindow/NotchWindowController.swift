@@ -80,7 +80,7 @@ final class NotchWindowController {
     // MARK: Hit areas (screen coordinates)
 
     private var collapsedRect: CGRect {
-        let size = model.collapsedSize(showsIndicators: !services.usage.attentionItems.isEmpty || !services.agents.alerts.isEmpty || services.media.isPlaying)
+        let size = model.collapsedSize(showsIndicators: services.showsIndicators)
         // Slack below the notch, and above it: the cursor pins to the screen's top edge when pushed
         // into the camera, and CGRect.contains excludes maxY.
         return model.geometry.screenRect(forShapeSize: CGSize(width: size.width, height: size.height + 4))

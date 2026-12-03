@@ -1,4 +1,5 @@
 import ApplicationServices
+import EventKit
 import ServiceManagement
 import SwiftUI
 
@@ -111,6 +112,16 @@ struct SetupItem: Identifiable {
             SetupItem(id: "automation", title: "Music and Spotify",
                       detail: automation.detail, doneDetail: "Allowed.", isDone: automation.isAllowed,
                       action: automation.action),
+            SetupItem(id: "calendar", title: "Calendar",
+                      detail: "Shows your next event in the Live tab, with a Join button for Zoom, Meet and Teams.",
+                      doneDetail: "Allowed.", isDone: CalendarService.currentAccess == .allowed,
+                      action: Action(label: CalendarService.currentAccess == .notAsked ? "Allow…" : "Open Settings…") {
+                          if CalendarService.currentAccess == .notAsked {
+                              Task { _ = try? await EKEventStore().requestFullAccessToEvents() }
+                          } else {
+                              PrivacyPane.open("Privacy_Calendars")
+                          }
+                      }),
             SetupItem(id: "hooks", title: "Claude Code alerts",
                       detail: "A bell in the notch when Claude Code needs you, a check when it finishes. Adds hooks to ~/.claude/settings.json.",
                       doneDetail: "Installed.", isDone: AgentHookInstaller.isInstalled,
