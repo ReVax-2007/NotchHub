@@ -10,6 +10,9 @@ typedef void (*GetClientFn)(dispatch_queue_t, void (^)(id));
 typedef CFStringRef (*ClientStringFn)(id);
 typedef Boolean (*SendFn)(uint32_t, CFDictionaryRef);
 typedef void (*SetElapsedFn)(double);
+typedef void (*GetClientsFn)(dispatch_queue_t, void (^)(CFArrayRef));
+typedef Boolean (*SendToAppFn)(uint32_t, CFDictionaryRef, void *, CFStringRef, int, dispatch_queue_t, void *);
+typedef void *(*OriginFn)(void);
 
 static void *mr;
 static GetInfoFn getInfo;
@@ -18,6 +21,9 @@ static GetClientFn getClient;
 static ClientStringFn clientBundle, clientParentBundle;
 static SendFn sendCommand;
 static SetElapsedFn setElapsed;
+static GetClientsFn getClients;
+static SendToAppFn sendToApp;
+static OriginFn localOrigin;
 static dispatch_queue_t queue;
 static NSString *lastArtworkKey;
 
@@ -34,19 +40,40 @@ static id value(NSDictionary *info, NSString *key) {
     return v == [NSNull null] ? nil : v;
 }
 
-static void report(void) {
-    getClient(queue, ^(id client) {
-        NSString *bundle = nil;
-        if (client) {
-            // Browsers play through helper processes; the parent is the app people know.
-            if (clientParentBundle) bundle = (__bridge NSString *)clientParentBundle(client);
-            if (!bundle.length && clientBundle) bundle = (__bridge NSString *)clientBundle(client);
+/// Browsers play through helper processes; the parent is the app people know.
+static NSString *appBundle(id client) {
+    NSString *bundle = clientParentBundle ? (__bridge NSString *)clientParentBundle(client) : nil;
+    if (!bundle.length && clientBundle) bundle = (__bridge NSString *)clientBundle(client);
+    return bundle;
+}
+
+/// Every app with a media session, playing or paused: {"app": shown, "send": for commands}.
+static void withSources(void (^next)(NSArray *)) {
+    if (!getClients) return next(@[]);
+    getClients(queue, ^(CFArrayRef raw) {
+        NSMutableArray *sources = [NSMutableArray array];
+        NSMutableSet *seen = [NSMutableSet set];
+        for (id client in (__bridge NSArray *)raw) {
+            NSString *app = appBundle(client);
+            NSString *send = clientBundle ? (__bridge NSString *)clientBundle(client) : app;
+            if (!app.length || !send.length || [seen containsObject:app]) continue;
+            [seen addObject:app];
+            [sources addObject:@{@"app": app, @"send": send}];
         }
+        next(sources);
+    });
+}
+
+static void report(void) {
+  withSources(^(NSArray *sources) {
+    getClient(queue, ^(id client) {
+        NSString *bundle = client ? appBundle(client) : nil;
         getIsPlaying(queue, ^(Boolean playing) {
             getInfo(queue, ^(CFDictionaryRef raw) {
                 NSDictionary *info = (__bridge NSDictionary *)raw;
                 NSMutableDictionary *out = [NSMutableDictionary dictionary];
                 out[@"playing"] = playing ? @YES : @NO;
+                out[@"sources"] = sources;
                 if (bundle.length) out[@"bundle"] = bundle;
                 for (NSString *key in @[@"Title", @"Artist", @"Album"]) {
                     id v = value(info, key);
@@ -69,13 +96,22 @@ static void report(void) {
             });
         });
     });
+  });
 }
 
 static void readCommands(void) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        char line[64];
+        char line[512];
         // One command per line: a MediaRemote command number, or "seek <seconds>".
         while (fgets(line, sizeof line, stdin)) {
+            // "play <bundle id>": start that app's session, which makes it the one now playing.
+            if (strncmp(line, "play ", 5) == 0) {
+                NSString *bundle = [[NSString stringWithUTF8String:line + 5]
+                    stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+                if (sendToApp && localOrigin && bundle.length)
+                    sendToApp(0, NULL, localOrigin(), (__bridge CFStringRef)bundle, 0, NULL, NULL);
+                continue;
+            }
             if (strncmp(line, "seek ", 5) == 0) {
                 if (setElapsed) setElapsed(strtod(line + 5, NULL));
                 continue;
@@ -98,6 +134,9 @@ void notchhub_now_playing_stream(void) {
         clientParentBundle = mr ? (ClientStringFn)dlsym(mr, "MRNowPlayingClientGetParentAppBundleIdentifier") : NULL;
         sendCommand = mr ? (SendFn)dlsym(mr, "MRMediaRemoteSendCommand") : NULL;
         setElapsed = mr ? (SetElapsedFn)dlsym(mr, "MRMediaRemoteSetElapsedTime") : NULL;
+        getClients = mr ? (GetClientsFn)dlsym(mr, "MRMediaRemoteGetNowPlayingClients") : NULL;
+        sendToApp = mr ? (SendToAppFn)dlsym(mr, "MRMediaRemoteSendCommandToApp") : NULL;
+        localOrigin = mr ? (OriginFn)dlsym(mr, "MRMediaRemoteGetLocalOrigin") : NULL;
         if (!registerFn || !getInfo || !getIsPlaying || !getClient) {
             emit(@{@"error": @"MediaRemote is unavailable"});
             exit(2);

@@ -1,6 +1,14 @@
 import AppKit
 import os
 
+/// An app with a media session, playing or paused.
+struct PlayerSource: Equatable, Hashable {
+    /// The app people know (a browser rather than its helper process).
+    var app: String
+    /// The bundle id commands go to.
+    var send: String
+}
+
 /// One report from the bridge: whatever the system's Now Playing shows, from any app (Music,
 /// Spotify, YouTube in a browser, podcasts, video players).
 struct NowPlayingSnapshot: Equatable {
@@ -16,6 +24,8 @@ struct NowPlayingSnapshot: Equatable {
     var rate: Double
     /// Present only on the first report of a track.
     var artwork: Data?
+    /// Every app with a session, including this one.
+    var sources: [PlayerSource] = []
 
     init(bundleID: String?, title: String, artist: String = "", album: String = "", isPlaying: Bool,
          duration: TimeInterval? = nil, elapsed: TimeInterval? = nil, timestamp: Date? = nil,
@@ -39,6 +49,10 @@ struct NowPlayingSnapshot: Equatable {
                   timestamp: number("timestamp").map(Date.init(timeIntervalSince1970:)),
                   rate: number("playbackrate") ?? 1,
                   artwork: (json["artwork"] as? String).flatMap { Data(base64Encoded: $0) })
+        sources = (json["sources"] as? [[String: String]] ?? []).compactMap { entry in
+            guard let app = entry["app"], let send = entry["send"] else { return nil }
+            return PlayerSource(app: app, send: send)
+        }
     }
 }
 
@@ -56,7 +70,7 @@ final class MediaRemoteStream {
     private var input: FileHandle?
     private var quickFailures = 0
 
-    /// `onSnapshot` gets nil when nothing is playing. `onUnavailable` is called once if the
+    /// `onSnapshot` gets every report, including ones with no title when nothing plays. `onUnavailable` is called once if the
     /// bridge can't run, so the caller can fall back.
     init(onSnapshot: @escaping (NowPlayingSnapshot?) -> Void, onUnavailable: @escaping () -> Void) {
         self.onSnapshot = onSnapshot
@@ -130,13 +144,20 @@ final class MediaRemoteStream {
         write(String(format: "seek %.3f", seconds))
     }
 
+    /// Starts that app's session, which makes it the one now playing.
+    func play(_ source: PlayerSource) {
+        // Bundle ids are letters, digits, dots and dashes; anything else can't be one.
+        guard source.send.allSatisfy({ $0.isLetter || $0.isNumber || ".-_".contains($0) }) else { return }
+        write("play \(source.send)")
+    }
+
     private func write(_ line: String) {
         try? input?.write(contentsOf: Data((line + "\n").utf8))
     }
 
     private func receive(_ snapshot: NowPlayingSnapshot) {
         quickFailures = 0
-        onSnapshot(snapshot.title.isEmpty ? nil : snapshot)
+        onSnapshot(snapshot)  // an empty title still lists paused sessions
     }
 
     /// Restarts after a crash; gives up after three failures in a row that each lasted under

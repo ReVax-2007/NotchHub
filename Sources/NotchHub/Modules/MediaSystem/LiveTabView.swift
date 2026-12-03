@@ -18,10 +18,10 @@ private struct NowPlayingCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     SectionLabel(text: "Now Playing")
-                    if let app = media.nowPlaying?.player.flatMap(PlayerApp.find) {
-                        Image(nsImage: app.icon).resizable().frame(width: 13, height: 13)
-                        Text(app.name).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.5))
-                            .lineLimit(1)
+                    if media.sources.count > 1 || (media.nowPlaying == nil && !media.sources.isEmpty) {
+                        sourceMenu
+                    } else if let app = media.nowPlaying?.player.flatMap(PlayerApp.find) {
+                        sourceLabel(app)
                     }
                     Spacer()
                     outputMenu
@@ -61,6 +61,39 @@ private struct NowPlayingCard: View {
                 }
             }
         }
+    }
+
+    private func sourceLabel(_ app: PlayerApp) -> some View {
+        HStack(spacing: 6) {
+            Image(nsImage: app.icon).resizable().frame(width: 13, height: 13)
+            Text(app.name).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+        }
+    }
+
+    /// Several apps have a session (a paused video and Spotify, say): pick which one plays.
+    private var sourceMenu: some View {
+        Menu {
+            ForEach(media.sources, id: \.self) { source in
+                let name = PlayerApp.find(source.app)?.name ?? source.app
+                Button {
+                    media.play(source)
+                } label: {
+                    if source.app == media.nowPlaying?.player { Label(name, systemImage: "checkmark") } else { Text(name) }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                if let app = media.nowPlaying?.player.flatMap(PlayerApp.find) {
+                    sourceLabel(app)
+                } else {
+                    Text("\(media.sources.count) paused").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+                }
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.4))
+            }
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .help("Choose which app plays")
+        .accessibilityLabel("Playing from")
     }
 
     private var outputMenu: some View {

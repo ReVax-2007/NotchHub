@@ -22,6 +22,14 @@ struct NowPlayingSnapshotTests {
         #expect(snapshot.artwork == Data([1, 2, 3]))
     }
 
+    @Test func readsTheListOfSessions() throws {
+        let line = Data(#"{"playing":false,"sources":[{"app":"com.spotify.client","send":"com.spotify.client"},{"app":"com.google.Chrome","send":"com.google.Chrome.helper"},{"app":"x"}]}"#.utf8)
+        let snapshot = try #require(NowPlayingSnapshot(jsonLine: line))
+        #expect(snapshot.title.isEmpty)
+        #expect(snapshot.sources == [PlayerSource(app: "com.spotify.client", send: "com.spotify.client"),
+                                     PlayerSource(app: "com.google.Chrome", send: "com.google.Chrome.helper")])
+    }
+
     @Test func ignoresErrorsAndGarbage() {
         #expect(NowPlayingSnapshot(jsonLine: Data(#"{"error":"MediaRemote is unavailable"}"#.utf8)) == nil)
         #expect(NowPlayingSnapshot(jsonLine: Data("not json".utf8)) == nil)
@@ -83,6 +91,11 @@ struct NowPlayingPositionTests {
         #expect(media.nowPlaying?.artwork == nil)
         media.apply(nil)
         #expect(media.nowPlaying == nil)
+        // Nothing playing, but paused sessions are still listed for the source menu.
+        var paused = NowPlayingSnapshot(bundleID: nil, title: "", isPlaying: false)
+        paused.sources = [PlayerSource(app: "com.spotify.client", send: "com.spotify.client")]
+        media.apply(paused)
+        #expect(media.nowPlaying == nil && media.sources.count == 1)
     }
 }
 

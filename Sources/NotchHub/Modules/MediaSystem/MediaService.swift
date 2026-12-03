@@ -38,6 +38,8 @@ struct AudioOutput: Identifiable, Hashable {
 @MainActor @Observable
 final class MediaService {
     private(set) var nowPlaying: NowPlaying?
+    /// Apps with a media session, from the system feed. Two or more give the card a source menu.
+    private(set) var sources: [PlayerSource] = []
     private(set) var outputs: [AudioOutput] = []
     private(set) var currentOutput: AudioDeviceID = 0
     var isPlaying: Bool { nowPlaying?.isPlaying == true }
@@ -90,9 +92,10 @@ final class MediaService {
         currentOutput = AudioOutputs.defaultOutput()
     }
 
-    /// A report from the system feed; nil when nothing is playing.
+    /// A report from the system feed; nil or an empty title when nothing is playing.
     func apply(_ snapshot: NowPlayingSnapshot?) {
-        guard let snapshot else {
+        sources = snapshot?.sources ?? []
+        guard let snapshot, !snapshot.title.isEmpty else {
             nowPlaying = nil
             trackKey = nil
             return
@@ -175,6 +178,11 @@ final class MediaService {
     func togglePlayPause() { send(.togglePlayPause) }
     func next() { send(.next) }
     func previous() { send(.previous) }
+
+    /// Switches Now Playing to another app's session by starting it.
+    func play(_ source: PlayerSource) {
+        stream?.play(source)
+    }
 
     /// Moves the playhead. The bar jumps straight away; the app's next report confirms it.
     func seek(to seconds: TimeInterval) {

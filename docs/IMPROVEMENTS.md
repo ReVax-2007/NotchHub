@@ -42,7 +42,7 @@ NotchHub had no main menu. AppKit routes ⌘X, ⌘C, ⌘V, ⌘A and ⌘Z to text
 ### G1. Seek by clicking or dragging the progress bar (S) — done 3 December
 The bridge can already send commands. Add a "seek <seconds>" command that calls `MRMediaRemoteSetElapsedTime`, and make `PlaybackProgress` (`LiveTabView.swift`) respond to clicks and drags.
 
-### G2. Pick between several players (M)
+### G2. Pick between several players (M) — done 3 December: a source menu when two or more apps have sessions; choosing one sends it play (`MRMediaRemoteSendCommandToApp`). Not yet tried with two real players
 MediaRemote reports one "now playing" app. When a video and Spotify both have sessions, you can't reach the other one.
 **Fix:** list clients with `MRMediaRemoteGetNowPlayingClients` in the bridge, and add a source menu next to the output menu.
 

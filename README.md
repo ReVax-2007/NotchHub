@@ -139,6 +139,7 @@ Take the second time minus the first, divide by 30 seconds, and that's the avera
 - Clipboard history skips items marked concealed (password managers), and the scratchpad is cleared when the app quits.
 - Swipe left or right with two fingers over the open tray, or press ← and →, to change page. Each page turn gives a light haptic tap, and the first and last pages bounce. Vertical scrolling in lists is unaffected, and in the Menu Bar search the arrow keys still move the highlight.
 - Click or drag the Now Playing progress bar to jump within a track.
+- When two or more apps have a media session (a paused video and Spotify, say), the card's app name becomes a menu: choose one to play it.
 - Swipe over the notch itself, open or closed, while something plays: left for the next track, right for the previous one.
 - Swipe up over the open tray's top strip to close it, and swipe down on the closed notch to open it.
 - Digit keys 1–4 switch tabs only after you click inside the tray or open it with the shortcut. The tray doesn't take keyboard focus on hover, so your editor keeps it.
