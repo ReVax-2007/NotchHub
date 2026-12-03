@@ -194,3 +194,18 @@ struct EditMenuTests {
         #expect(EditMenu.mainMenu().performKeyEquivalent(with: event))
     }
 }
+
+struct DiagnosticsTests {
+    @Test func fileNamesSortByTimeWithoutColons() {
+        let date = Date(timeIntervalSince1970: 1_796_300_000)
+        let name = Diagnostics.fileName(kind: "diagnostic", at: date)
+        #expect(name.hasPrefix("diagnostic-2026-") && name.hasSuffix(".json") && !name.contains(":"))
+    }
+
+    @Test func keepsOnlyTheNewest() {
+        let files = ["diagnostic-2026-12-01T10.00.00.json", "diagnostic-2026-12-03T10.00.00.json",
+                     "diagnostic-2026-12-02T10.00.00.json", ".DS_Store"]
+        #expect(Diagnostics.toDelete(files, keep: 2) == ["diagnostic-2026-12-01T10.00.00.json"])
+        #expect(Diagnostics.toDelete(files, keep: 5).isEmpty)
+    }
+}

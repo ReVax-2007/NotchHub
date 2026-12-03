@@ -83,7 +83,7 @@ NotchHub runs two processes now (the app and the perl bridge). Measure them whil
 ### I2. Snapshot renders in CI (S) — done 3 December: every CI run uploads `notch-snapshots`, drawn through a real hosting view so scroll views and menus render
 `SnapshotRender.swift` renders the notch with `ImageRenderer`, but only when asked. Run it in CI and upload the PNGs as an artifact, so every change to the layout can be seen in the pull request. Right now nobody checks the UI by eye before release.
 
-### I3. Crash and hang reports (M)
+### I3. Crash and hang reports (M) — done 3 December: MetricKit reports saved to Application Support (latest 30); Settings → General → Show in Finder
 Subscribe to MetricKit (`MXMetricManager`) and save its diagnostics to `~/Library/Application Support/NotchHub/diagnostics`. Add a "Show diagnostics" button in Settings, so the reports can be attached to an issue without sending anything anywhere.
 
 ## J. Features

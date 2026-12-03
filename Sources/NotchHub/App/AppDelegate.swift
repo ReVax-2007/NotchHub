@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         services.start()
+        Diagnostics.shared.start()
         AgentHookInstaller.repairIfStale()
         CodexNotifyInstaller.repairIfStale()
         rebuildNotches()

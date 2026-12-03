@@ -41,6 +41,14 @@ private struct GeneralSettings: View {
                 }
             }
             Section {
+                LabeledContent("Crash and hang reports") {
+                    Button("Show in Finder") { Diagnostics.reveal() }
+                }
+            } footer: {
+                Text("\(Diagnostics.reportCount == 0 ? "None so far" : "\(Diagnostics.reportCount) saved"). macOS hands these to NotchHub at most once a day; they stay on this Mac. Attach one to an issue if something went wrong.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
                 HStack {
                     Button("Uninstall NotchHub…") { Uninstaller.confirmAndRun() }
                     Spacer()
