@@ -39,7 +39,7 @@ NotchHub had no main menu. AppKit routes ⌘X, ⌘C, ⌘V, ⌘A and ⌘Z to text
 
 ## G. Media, next steps
 
-### G1. Seek by clicking or dragging the progress bar (S)
+### G1. Seek by clicking or dragging the progress bar (S) — done 3 December
 The bridge can already send commands. Add a "seek <seconds>" command that calls `MRMediaRemoteSetElapsedTime`, and make `PlaybackProgress` (`LiveTabView.swift`) respond to clicks and drags.
 
 ### G2. Pick between several players (M)
@@ -60,11 +60,11 @@ For browser video, a button that asks the browser to enter picture-in-picture. C
 
 ## H. The notch itself
 
-### H1. Feedback at the ends and on each page change (S)
+### H1. Feedback at the ends and on each page change (S) — done 3 December
 - Give a light haptic tap (`NSHapticFeedbackManager`) when a swipe turns the page.
 - Add a small rubber-band movement when you swipe past the first or last page, so it doesn't feel ignored.
 
-### H2. ← and → keys to change page (S)
+### H2. ← and → keys to change page (S) — done 3 December; the Menu Bar search keeps its arrows
 `handleKey` (`NotchWindowController.swift`) already handles 1 to 4. Add the arrow keys when no text field has focus.
 
 ### H3. Close the tray with an upward swipe (S)

@@ -193,9 +193,8 @@ final class NotchWindowController {
         // With natural scrolling the deltas follow the fingers; otherwise they're reversed.
         let fingerDX = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
         if let step = swipe.feed(fingerDX: fingerDX, dy: event.scrollingDeltaY, phase: phase,
-                                 momentum: event.momentumPhase != []),
-           let next = model.neighbour(forward: step > 0) {
-            model.select(next)
+                                 momentum: event.momentumPhase != []) {
+            model.turnPage(forward: step > 0)
         }
         return swipe.owns
     }
@@ -212,6 +211,13 @@ final class NotchWindowController {
             return true
         }
         let editingText = panel.firstResponder is NSText
+        // ← and →: arrow keys carry the function and keypad flags, so those don't count as modifiers.
+        // In a text field (the Menu Bar search) they stay with the field, which uses them.
+        if !editingText, code == 123 || code == 124,
+           flags.intersection(.deviceIndependentFlagsMask).subtracting([.function, .numericPad]).isEmpty {
+            model.turnPage(forward: code == 124)
+            return true
+        }
         if !editingText, flags.intersection(.deviceIndependentFlagsMask).isEmpty,
            let digit = characters.flatMap(Int.init), let tab = NotchTab(rawValue: digit) {
             model.select(tab)

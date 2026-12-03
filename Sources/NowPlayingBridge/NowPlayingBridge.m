@@ -9,6 +9,7 @@ typedef void (*GetIsPlayingFn)(dispatch_queue_t, void (^)(Boolean));
 typedef void (*GetClientFn)(dispatch_queue_t, void (^)(id));
 typedef CFStringRef (*ClientStringFn)(id);
 typedef Boolean (*SendFn)(uint32_t, CFDictionaryRef);
+typedef void (*SetElapsedFn)(double);
 
 static void *mr;
 static GetInfoFn getInfo;
@@ -16,6 +17,7 @@ static GetIsPlayingFn getIsPlaying;
 static GetClientFn getClient;
 static ClientStringFn clientBundle, clientParentBundle;
 static SendFn sendCommand;
+static SetElapsedFn setElapsed;
 static dispatch_queue_t queue;
 static NSString *lastArtworkKey;
 
@@ -72,7 +74,12 @@ static void report(void) {
 static void readCommands(void) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         char line[64];
+        // One command per line: a MediaRemote command number, or "seek <seconds>".
         while (fgets(line, sizeof line, stdin)) {
+            if (strncmp(line, "seek ", 5) == 0) {
+                if (setElapsed) setElapsed(strtod(line + 5, NULL));
+                continue;
+            }
             uint32_t command = (uint32_t)strtoul(line, NULL, 10);
             if (sendCommand) sendCommand(command, NULL);
         }
@@ -90,6 +97,7 @@ void notchhub_now_playing_stream(void) {
         clientBundle = mr ? (ClientStringFn)dlsym(mr, "MRNowPlayingClientGetBundleIdentifier") : NULL;
         clientParentBundle = mr ? (ClientStringFn)dlsym(mr, "MRNowPlayingClientGetParentAppBundleIdentifier") : NULL;
         sendCommand = mr ? (SendFn)dlsym(mr, "MRMediaRemoteSendCommand") : NULL;
+        setElapsed = mr ? (SetElapsedFn)dlsym(mr, "MRMediaRemoteSetElapsedTime") : NULL;
         if (!registerFn || !getInfo || !getIsPlaying || !getClient) {
             emit(@{@"error": @"MediaRemote is unavailable"});
             exit(2);

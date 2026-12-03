@@ -46,7 +46,7 @@ private struct NowPlayingCard: View {
                         }
                     }
                     if playing.duration != nil {
-                        PlaybackProgress(playing: playing)
+                        PlaybackProgress(playing: playing, seek: media.seek(to:))
                     }
                     HStack(spacing: 6) {
                         Spacer()
@@ -83,30 +83,52 @@ private struct NowPlayingCard: View {
     }
 }
 
-/// Elapsed and total time with a bar, ticking once a second while playing.
+/// Elapsed and total time with a bar, ticking once a second while playing. Click or drag the
+/// bar to jump; while dragging, the time shows where you'll land.
 private struct PlaybackProgress: View {
     let playing: NowPlaying
+    let seek: (TimeInterval) -> Void
+    @State private var dragFraction: Double?
+    @State private var hovering = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let duration = playing.duration ?? 0
-            let position = playing.position(at: context.date) ?? 0
+            let position = dragFraction.map { $0 * duration } ?? playing.position(at: context.date) ?? 0
+            let active = hovering || dragFraction != nil
             HStack(spacing: 8) {
                 Text(PlaybackTime.format(position))
                 GeometryReader { proxy in
+                    let width = max(proxy.size.width, 1)
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.15))
-                        Capsule().fill(Color.white.opacity(0.8))
-                            .frame(width: duration > 0 ? proxy.size.width * position / duration : 0)
+                        Capsule().fill(Color.white.opacity(active ? 1 : 0.8))
+                            .frame(width: duration > 0 ? width * min(position / duration, 1) : 0)
                     }
+                    .frame(height: active ? 5 : 3)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())  // the whole 14 pt strip takes clicks, not just the line
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { dragFraction = min(max($0.location.x / width, 0), 1) }
+                        .onEnded { value in
+                            seek(min(max(value.location.x / width, 0), 1) * duration)
+                            dragFraction = nil
+                        })
                 }
-                .frame(height: 3)
+                .frame(height: 14)
+                .onHover { hovering = $0 }
+                .animation(.easeOut(duration: 0.12), value: active)
                 Text(PlaybackTime.format(duration))
             }
             .font(.system(size: 9.5, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.5))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(PlaybackTime.format(position)) of \(PlaybackTime.format(duration))")
+            .accessibilityLabel("Playback position")
+            .accessibilityValue("\(PlaybackTime.format(position)) of \(PlaybackTime.format(duration))")
+            .accessibilityAdjustableAction { direction in
+                let step: TimeInterval = direction == .increment ? 10 : -10
+                seek((playing.position(at: Date()) ?? 0) + step)
+            }
         }
     }
 }

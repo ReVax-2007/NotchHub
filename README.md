@@ -118,5 +118,6 @@ Each hook runs NotchHub's own binary with `--agent-hook`. It reads the event fro
   - While something plays, the closed notch shows the artwork and a waveform. The waveform follows the play state, not the audio signal.
 - When Spotify publishes no artwork to the system, NotchHub asks Spotify for it, which gives a web address, and downloads the picture once per track. Apart from the Claude limits request and pinned sites' icons, this is the app's only network request.
 - Clipboard history skips items marked concealed (password managers), and the scratchpad is cleared when the app quits.
-- Swipe left or right with two fingers over the open tray to change page. Vertical scrolling in lists is unaffected.
+- Swipe left or right with two fingers over the open tray, or press ← and →, to change page. Each page turn gives a light haptic tap, and the first and last pages bounce. Vertical scrolling in lists is unaffected, and in the Menu Bar search the arrow keys still move the highlight.
+- Click or drag the Now Playing progress bar to jump within a track.
 - Digit keys 1–4 switch tabs only after you click inside the tray or open it with the shortcut. The tray doesn't take keyboard focus on hover, so your editor keeps it.

@@ -41,6 +41,8 @@ final class NotchViewModel {
     private(set) var tab: NotchTab = .menuBar
     /// Whether the last page change moved right (to a higher tab), for the slide direction.
     private(set) var movedForward = true
+    /// A brief sideways shift when a swipe or arrow key runs past the first or last page.
+    private(set) var edgeNudge: CGFloat = 0
     /// A file drag is over the top of the screen; hold the tray open until it ends.
     var isFileDragActive = false
     /// Opened with the shortcut: stays open without the mouse until Esc, the shortcut or a click outside.
@@ -66,6 +68,20 @@ final class NotchViewModel {
         movedForward = newTab.rawValue > tab.rawValue
         guard animated else { tab = newTab; return }
         DispatchQueue.main.async { withAnimation(.notchSpring) { self.tab = newTab } }
+    }
+
+    /// The next or previous page, with a haptic tap on the trackpad. At either end the page
+    /// bounces instead, so the swipe or key press doesn't feel ignored.
+    func turnPage(forward: Bool) {
+        if let next = neighbour(forward: forward) {
+            select(next)
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        } else {
+            withAnimation(.easeOut(duration: 0.08)) { edgeNudge = forward ? -14 : 14 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { self.edgeNudge = 0 }
+            }
+        }
     }
 
     /// The page next to the current one, or nil at either end.

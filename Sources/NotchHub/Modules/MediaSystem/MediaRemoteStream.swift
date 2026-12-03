@@ -121,8 +121,17 @@ final class MediaRemoteStream {
 
     /// MediaRemote commands go through the bridge too, so they reach whichever app is playing.
     func send(_ command: MediaRemote.Command) {
-        guard let input else { return MediaRemote.send(command) }
-        try? input.write(contentsOf: Data("\(command.rawValue)\n".utf8))
+        guard input != nil else { return MediaRemote.send(command) }
+        write("\(command.rawValue)")
+    }
+
+    /// Jumps the playing app to a position, in seconds.
+    func seek(to seconds: TimeInterval) {
+        write(String(format: "seek %.3f", seconds))
+    }
+
+    private func write(_ line: String) {
+        try? input?.write(contentsOf: Data((line + "\n").utf8))
     }
 
     private func receive(_ snapshot: NowPlayingSnapshot) {

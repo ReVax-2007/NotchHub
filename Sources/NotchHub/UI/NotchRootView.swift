@@ -188,6 +188,7 @@ private struct ExpandedNotchView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .offset(x: model.edgeNudge)
             .clipped()
             .id(model.tab)
             .transition(.asymmetric(

@@ -173,6 +173,20 @@ final class MediaService {
     func next() { send(.next) }
     func previous() { send(.previous) }
 
+    /// Moves the playhead. The bar jumps straight away; the app's next report confirms it.
+    func seek(to seconds: TimeInterval) {
+        guard var playing = nowPlaying, let duration = playing.duration else { return }
+        let target = min(max(seconds, 0), duration)
+        playing.elapsed = target
+        playing.timestamp = Date()
+        nowPlaying = playing
+        if let stream {
+            stream.seek(to: target)
+        } else if let bundle = playing.player, let player = ScriptedPlayer(rawValue: bundle) {
+            Self.scripts.async { player.seek(to: target) }
+        }
+    }
+
     /// The player's change notification updates the state afterwards.
     private func send(_ command: MediaRemote.Command) {
         if let stream {
@@ -279,6 +293,10 @@ enum ScriptedPlayer: String, CaseIterable {
         case .previous: "previous track"
         }
         _ = run("tell application \"\(appName)\" to \(verb)")
+    }
+
+    func seek(to seconds: TimeInterval) {
+        _ = run("tell application \"\(appName)\" to set player position to \(seconds)")
     }
 
     @discardableResult

@@ -52,6 +52,20 @@ struct NowPlayingPositionTests {
         #expect(paused.position(at: start.addingTimeInterval(30)) == 40)
     }
 
+    @Test func seekingMovesThePlayheadAtOnceWithinTheTrack() throws {
+        let media = MediaService()
+        media.apply(NowPlayingSnapshot(bundleID: "com.google.Chrome", title: "Video", isPlaying: true,
+                                       duration: 200, elapsed: 10, timestamp: start))
+        media.seek(to: 90)
+        let now = Date()
+        let after = try #require(media.nowPlaying?.position(at: now))
+        #expect(abs(after - 90) < 1)
+        media.seek(to: 500)  // past the end
+        #expect(media.nowPlaying?.elapsed == 200)
+        media.seek(to: -5)
+        #expect(media.nowPlaying?.elapsed == 0)
+    }
+
     @Test func showsAnyAppAndKeepsArtworkForTheSameTrack() {
         let media = MediaService()
         let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8,
@@ -108,6 +122,32 @@ struct TabSwipeTests {
 
 @MainActor
 struct TabSelectionTests {
+    private func model() -> NotchViewModel {
+        NotchViewModel(geometry: .compute(screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), leftAreaWidth: 662,
+                                          rightAreaWidth: 662, safeAreaTop: 32, menuBarHeight: 24))
+    }
+
+    @Test func turningPastTheLastPageBouncesAndStays() async throws {
+        let model = model()
+        model.select(.live, animated: false)
+        model.turnPage(forward: true)
+        #expect(model.tab == .live)
+        #expect(model.edgeNudge < 0)  // pulled the way the fingers went
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(model.edgeNudge == 0)
+    }
+
+    @Test func turningMovesOnePage() async throws {
+        let model = model()
+        model.select(.usage, animated: false)
+        model.turnPage(forward: true)
+        try await Task.sleep(for: .milliseconds(50))  // the page changes on the next run loop turn
+        #expect(model.tab == .menuBar && model.movedForward && model.edgeNudge == 0)
+        model.turnPage(forward: false)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.tab == .usage && !model.movedForward)
+    }
+
     @Test func neighboursStopAtTheEnds() {
         let model = NotchViewModel(geometry: .compute(screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), leftAreaWidth: 662, rightAreaWidth: 662, safeAreaTop: 32, menuBarHeight: 24))
         model.select(.usage, animated: false)
