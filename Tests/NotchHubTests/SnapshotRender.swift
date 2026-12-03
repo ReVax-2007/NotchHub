@@ -72,6 +72,9 @@ struct SnapshotRender {
         try render("collapsed-timer", expanded: false, tab: .live)
         try render("live-timer", expanded: true, tab: .live)
         services.timer.cancel()
+        let field = TimerLengthField(start: { _ in }, close: {}).padding(10).frame(width: 178)
+            .background(Color.black).environment(\.colorScheme, .dark)
+        try write(field, size: CGSize(width: 178, height: 40), to: dir.appending(path: "timer-length-field.png"))
         // The menu bar grid needs Accessibility to scan; render it with this Mac's running apps.
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited }.prefix(14)
         var items = apps.enumerated().map { i, app in

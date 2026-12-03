@@ -102,7 +102,7 @@ Shelf files have AirDrop, Compress (a zip beside the file, added to the shelf) a
 
 The Live tab's **Today** card shows your next calendar event: the one in progress, or the next one once it's 15 minutes away. Zoom, Meet, Teams and Webex links get a **Join** button; click the event to open it in Calendar. All-day, cancelled and declined events are skipped, and events never leave the Mac.
 
-Under it, start a 5, 15, 25 or 50-minute timer. While it runs, the closed notch shows the minutes left and a ring; **+** adds five minutes. At the end NotchHub plays a sound and posts a notification.
+Under it, start a 5, 15, 25 or 50-minute timer, or click **⋯** and type any length up to a day: `10` (minutes), `1:30`, `90s`, `1h 30m`. The last length you typed is offered again; press Return on the empty field to reuse it. While a timer runs, the closed notch shows the minutes left and a ring; **+** adds five minutes. At the end NotchHub plays a sound and posts a notification. A running timer carries on if NotchHub quits or the Mac restarts; if it ran out meanwhile, you get a notification saying when.
 
 The System card lists connected Bluetooth devices' charge (AirPods, headphones, Apple's mice, keyboards and trackpads), read every five minutes while it's on screen.
 

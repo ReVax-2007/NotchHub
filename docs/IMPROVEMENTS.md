@@ -12,7 +12,7 @@ Each item gives the problem, where it is, the fix and a size: **S** under an hou
 
 ## K. Found while building round 4
 
-### K1. A running timer is lost when NotchHub quits (S)
+### K1. A running timer is lost when NotchHub quits (S): done 3 December
 `NotchTimer` keeps `endsAt` in memory only, so a restart or crash drops it silently. Save `endsAt` and `duration` in UserDefaults; on launch, resume a timer that hasn't ended and announce one that ended while NotchHub was closed.
 
 ### K2. Split `LiveTabView.swift` (S)
@@ -35,8 +35,9 @@ One minute before an event with a meeting link, show a video icon in the closed 
 ### N3. Today's agenda (S)
 Clicking the event in the Today card opens Calendar. Instead, show the rest of today's timed events in a popover, each with its Join button, and keep "Open in Calendar" at the bottom.
 
-### N4. Any timer length (S)
+### N4. Any timer length (S): done 3 December
 Type a length in the Today card ("7", "1h30", "90s") as well as the four presets, and remember the last custom one as a fifth button.
+Done as a **⋯** button that opens a length field, up to a day. A fifth button didn't fit the 178 pt card, so the last length is the field's placeholder instead and Return on an empty field reuses it.
 
 ### N5. Downloads in the notch (M)
 Watch `~/Downloads` for `.download` (Safari) and `.crdownload` (Chrome) files; while one grows, show a progress ear, and when it finishes, put the file on the shelf for a minute so it can be dragged straight on.

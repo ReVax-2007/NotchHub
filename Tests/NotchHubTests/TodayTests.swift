@@ -72,9 +72,17 @@ struct DeviceBatteryTests {
 
 @MainActor
 struct NotchTimerTests {
+    /// A private defaults domain per test, so nothing touches the app's own settings.
+    private func scratchDefaults() -> UserDefaults {
+        let name = "NotchTimerTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
     @Test func countsDownAndFinishesOnce() async throws {
         var finished = 0
-        let timer = NotchTimer { finished += 1 }
+        let timer = NotchTimer(defaults: scratchDefaults()) { finished += 1 }
         let start = Date()
         timer.start(seconds: 0.1, now: start)
         #expect(timer.isRunning)
@@ -86,7 +94,7 @@ struct NotchTimerTests {
 
     @Test func extendingAndCancelling() async throws {
         var finished = 0
-        let timer = NotchTimer { finished += 1 }
+        let timer = NotchTimer(defaults: scratchDefaults()) { finished += 1 }
         let start = Date()
         timer.start(seconds: 60, now: start)
         timer.extend(by: 60)
@@ -95,6 +103,45 @@ struct NotchTimerTests {
         #expect(!timer.isRunning)
         try await Task.sleep(for: .milliseconds(50))
         #expect(finished == 0)
+    }
+
+    @Test func aRunningTimerSurvivesARestart() {
+        let defaults = scratchDefaults()
+        let start = Date()
+        let first = NotchTimer(defaults: defaults) {}
+        first.start(seconds: 600, now: start)
+        first.extend(by: 300)
+        let restored = NotchTimer(defaults: defaults, now: start.addingTimeInterval(60), onFinish: {}, onMissed: { _ in Issue.record("not missed") })
+        #expect(restored.isRunning && restored.duration == 900)
+        #expect(abs(restored.remaining(at: start) - 900) < 0.001)
+        restored.cancel()
+        #expect(!NotchTimer(defaults: defaults) {}.isRunning)
+    }
+
+    @Test func aTimerThatRanOutWhileClosedIsDropped() {
+        let defaults = scratchDefaults()
+        let start = Date()
+        NotchTimer(defaults: defaults) {}.start(seconds: 60, now: start)
+        var finished = 0, missed: [Date] = []
+        let later = NotchTimer(defaults: defaults, now: start.addingTimeInterval(120),
+                               onFinish: { finished += 1 }, onMissed: { missed.append($0) })
+        #expect(!later.isRunning && finished == 0)
+        #expect(missed.count == 1 && abs(missed[0].timeIntervalSince(start.addingTimeInterval(60))) < 0.001)
+        #expect(defaults.object(forKey: SettingsKey.timerEndsAt) == nil)
+        _ = NotchTimer(defaults: defaults, onFinish: {}, onMissed: { missed.append($0) })
+        #expect(missed.count == 1)  // told once
+    }
+
+    @Test func parsesTypedLengths() {
+        let cases: [(String, TimeInterval?)] = [
+            ("10", 600), (" 7.5 ", 450), ("1:30", 90), ("1:02:00", 3720), ("0:45", 45),
+            ("90s", 90), ("45 sec", 45), ("5mins", 300), ("2h", 7200), ("1h30m", 5400), ("1h 30m 15s", 5415),
+            ("1.5h", 5400), ("2 Hours", 7200),
+            ("", nil), ("0", nil), ("abc", nil), ("10x", nil), ("1:75", nil), ("1::2", nil), ("-5", nil), ("25h", nil), ("h", nil),
+        ]
+        for (text, expected) in cases {
+            #expect(NotchTimer.parse(text) == expected, "\(text)")
+        }
     }
 
     @Test func formats() {

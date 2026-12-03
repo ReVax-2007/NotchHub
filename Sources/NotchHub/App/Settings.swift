@@ -28,6 +28,11 @@ enum SettingsKey {
     static let mediaFallbacks = "mediaFallbacks"
     /// Show volume and mute changes in the collapsed notch.
     static let volumeInNotch = "volumeInNotch"
+    /// The running timer, so it survives a quit: end time (seconds since 1970) and full length.
+    static let timerEndsAt = "timerEndsAt"
+    static let timerDuration = "timerDuration"
+    /// The last length typed into the timer field, offered again next time.
+    static let timerLastLength = "timerLastLength"
 }
 
 enum UsageSettings {
