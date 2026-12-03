@@ -22,6 +22,21 @@ A two-finger horizontal swipe over the open tray moves to the next or previous p
 - It follows the natural-scrolling setting.
 - Clicking a tab and the digit keys use the same slide.
 
+### F3. Pinned websites (S)
+A **Sites** row in the Apps tab, between pinned apps and running ones. Clicking a site opens it in the default browser.
+- **Pin:** click **+** (a link on the clipboard is filled in), or drag a link onto the card.
+- **Right-click:** rename, reorder, copy the link, or unpin.
+- **Icons:** each site's own icon is fetched once and cached; the name's first letter shows until it arrives.
+
+### F4. Copy and paste in text fields (S)
+NotchHub had no main menu. AppKit routes ⌘X, ⌘C, ⌘V, ⌘A and ⌘Z to text fields through the Edit menu, so none of them worked in the site and layout prompts, clipboard search or settings. The fix is a hidden Edit menu (`App/EditMenu.swift`).
+
+## Still open from round 3
+- **B1. Apple-issued signing certificate (needs you).** This is the only fix for keychain prompts after every rebuild, and it's needed before notarized releases.
+- **B4. Sparkle updates:** skipped for now.
+- **B5. Universal build:** needs full Xcode.
+- **E2. ⌘-drag fallback:** being counted. Delete it after two weeks at 0.
+
 ## G. Media, next steps
 
 ### G1. Seek by clicking or dragging the progress bar (S)
