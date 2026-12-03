@@ -6,6 +6,7 @@ enum SettingsKey {
     static let claudeSessionBudget = "claudeSessionTokenBudget"
     static let claudeWeeklyBudget = "claudeWeeklyTokenBudget"
     static let pinnedApps = "pinnedApps"
+    static let pinnedSites = "pinnedSites"
     static let shelfBookmarks = "shelfBookmarks"
     static let menuBarHiding = "menuBarHiding"
     static let menuBarTucked = "menuBarTucked"

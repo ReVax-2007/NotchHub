@@ -1,6 +1,6 @@
 # NotchHub
 
-A notch tray for macOS 14+: hidden menu bar items (Ice-style), AI quota tracking for Claude Code, Codex CLI and Antigravity, an app launcher with a file shelf, and media, clipboard and system readouts.
+A notch tray for macOS 14+: hidden menu bar items (Ice-style), AI quota tracking for Claude Code, Codex CLI and Antigravity, an app and website launcher with a file shelf, and media, clipboard and system readouts.
 
 ## Build and run
 
@@ -88,7 +88,12 @@ Settings → Alerts → Install sets Codex's `notify` command in `~/.codex/confi
 
 The layers icon in the Menu Bar tab saves the current arrangement under a name ("Presenting") and switches back to it later: each item moves to the section it was in. Items installed since are left alone.
 
-## Shelf and clipboard
+## Pinned sites, shelf and clipboard
+
+The Apps tab has a **Sites** row for websites you visit often. Click a site to open it in your default browser.
+- **Pin a site:** click **+** and type an address like `github.com`. A link already on the clipboard is filled in for you. You can also drag a link from a browser's address bar or a page onto the card.
+- **Manage a site:** right-click it to copy the link, rename it, move it, or unpin it.
+- **Icons:** each site's icon is downloaded from that site once and kept in `~/Library/Application Support/NotchHub/site-icons`. Until it arrives, or if the site has none, the tile shows the name's first letter.
 
 Shelf files have AirDrop, Compress (a zip beside the file, added to the shelf) and Copy Path, on each file and for the whole shelf. The clipboard list has a search field, and Pin keeps an item at the top across restarts. Only pinned text and file references are written to disk (`clipboard-pins.json`); images and everything else stay in memory.
 
@@ -111,7 +116,7 @@ Each hook runs NotchHub's own binary with `--agent-hook`. It reads the event fro
   - Since macOS 15.4, only Apple's own processes can read this, so a small library bundled with the app (`NowPlayingBridge`) runs inside `/usr/bin/perl` and streams changes back. Nothing polls.
   - If the library can't run, Now Playing falls back to Music and Spotify's own notifications.
   - While something plays, the closed notch shows the artwork and a waveform. The waveform follows the play state, not the audio signal.
-- When Spotify publishes no artwork to the system, NotchHub asks Spotify for it, which gives a web address, and downloads the picture once per track. Apart from the Claude limits request, this is the app's only network request.
+- When Spotify publishes no artwork to the system, NotchHub asks Spotify for it, which gives a web address, and downloads the picture once per track. Apart from the Claude limits request and pinned sites' icons, this is the app's only network request.
 - Clipboard history skips items marked concealed (password managers), and the scratchpad is cleared when the app quits.
 - Swipe left or right with two fingers over the open tray to change page. Vertical scrolling in lists is unaffected.
 - Digit keys 1–4 switch tabs only after you click inside the tray or open it with the shortcut. The tray doesn't take keyboard focus on hover, so your editor keeps it.

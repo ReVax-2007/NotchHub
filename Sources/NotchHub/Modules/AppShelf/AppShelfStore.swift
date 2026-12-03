@@ -11,9 +11,10 @@ struct AppEntry: Identifiable {
     var isActive: Bool { running?.isActive ?? false }
 }
 
-/// Pinned apps, running GUI apps and the file shelf. Pins and shelf survive relaunches.
+/// Pinned apps and sites, running GUI apps and the file shelf. Pins and shelf survive relaunches.
 @MainActor @Observable
 final class AppShelfStore {
+    let sites = PinnedSites()
     private(set) var running: [NSRunningApplication] = []
     private(set) var pinnedIDs: [String]
     private(set) var files: [URL] = []
