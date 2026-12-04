@@ -26,11 +26,13 @@ The Today card, device rows and timer buttons have labels, but nobody has walked
 
 ## N. Features
 
-### N1. Low battery ear (S)
+### N1. Low battery ear (S): done 3 December
 When a connected device drops to 15% or less, show its symbol in red in the closed notch's left ear for a few seconds once per device per charge. `SystemMonitor.devices` already has the numbers; the read only runs while the Live tab is open, so it needs a slow background read (every 15 minutes) too.
+Done with `LowBatteryWatch`: the device's symbol on the left and its percentage on the right, for six seconds. It warns again once the device has been above 20%.
 
-### N2. Join from the closed notch (M)
+### N2. Join from the closed notch (M): done 3 December
 One minute before an event with a meeting link, show a video icon in the closed notch; clicking it opens the link. Needs a background calendar refresh (the card only reads while visible) and the hover-versus-click handling from G3.
+Done: the calendar now reads in the background (EventKit once a minute, a re-pick every 15 seconds). The icon stays until you join or ten minutes after the start, and hovering on it doesn't open the tray. It always takes the left ear, so it can't move under the pointer.
 
 ### N3. Today's agenda (S)
 Clicking the event in the Today card opens Calendar. Instead, show the rest of today's timed events in a popover, each with its Join button, and keep "Open in Calendar" at the bottom.

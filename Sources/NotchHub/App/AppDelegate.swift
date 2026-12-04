@@ -15,10 +15,12 @@ final class AppServices {
     let calendar = CalendarService()
     let timer = NotchTimer()
     let volume = VolumeWatcher()
+    let lowBattery = LowBatteryWatch()
 
     /// Whether the collapsed notch grows ears: something needs a glance.
     var showsIndicators: Bool {
-        NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer, volume: volume)
+        NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer, volume: volume,
+                                lowBattery: lowBattery, calendar: calendar)
     }
 
     func start() {
@@ -26,6 +28,8 @@ final class AppServices {
         clipboard.start()
         media.start()
         volume.start()
+        lowBattery.start()
+        calendar.start()  // for the Join button; reads nothing until calendar access is allowed
         // Ready the grid before the first hover, once macOS has laid the menu bar out.
         Task {
             try? await Task.sleep(for: .seconds(1.5))
@@ -46,6 +50,7 @@ extension View {
             .environment(s.calendar)
             .environment(s.timer)
             .environment(s.volume)
+            .environment(s.lowBattery)
     }
 }
 

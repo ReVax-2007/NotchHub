@@ -32,6 +32,26 @@ enum CalendarMath {
         return text.firstMatch(of: pattern).flatMap { URL(string: String($0.output)) }
     }
 
+    /// How early before its start a meeting's Join button shows on the closed notch, and how long
+    /// after its start it stays (for joining late).
+    static let joinLead: TimeInterval = 60
+    static let joinGrace: TimeInterval = 10 * 60
+
+    /// The meeting to offer a Join button for on the closed notch: one with a link that starts
+    /// within a minute or started less than ten minutes ago, and that you haven't joined from it.
+    static func joinable(_ events: [UpcomingEvent], now: Date, joined: Set<String> = []) -> UpcomingEvent? {
+        events.filter { event in
+            event.link != nil && !event.isAllDay && !joined.contains(event.id) && event.end > now
+                && event.start.timeIntervalSince(now) <= joinLead && now.timeIntervalSince(event.start) < joinGrace
+        }
+        .min { $0.start < $1.start }
+    }
+
+    /// The right ear beside the Join button: "1m" before the start, "now" after.
+    static func joinLabel(_ event: UpcomingEvent, now: Date) -> String {
+        event.start > now ? "\(Int((event.start.timeIntervalSince(now) / 60).rounded(.up)))m" : "now"
+    }
+
     /// "in 12 min", "now", "at 14:30" (tomorrow: "tomorrow 09:00").
     static func when(_ event: UpcomingEvent, now: Date, calendar: Calendar = .current) -> String {
         if event.start <= now { return "Now · until \(event.end.formatted(date: .omitted, time: .shortened))" }
@@ -42,14 +62,20 @@ enum CalendarMath {
     }
 }
 
-/// The next calendar event for the Live tab, read with EventKit. Nothing is read until you
-/// allow calendar access; events never leave the Mac.
+/// The next calendar event for the Live tab and the closed notch's Join button, read with
+/// EventKit. Nothing is read until you allow calendar access; events never leave the Mac.
 @MainActor @Observable
 final class CalendarService {
     enum Access { case notAsked, denied, allowed }
 
     private(set) var access: Access = CalendarService.currentAccess
     private(set) var next: UpcomingEvent?
+    /// A meeting about to start, for the closed notch's Join button.
+    private(set) var joinable: UpcomingEvent?
+
+    @ObservationIgnored private var events: [UpcomingEvent] = []
+    @ObservationIgnored private var queriedAt: Date?
+    @ObservationIgnored private var joined: Set<String> = []
 
     @ObservationIgnored private lazy var store = EKEventStore()
     @ObservationIgnored private var timer: Timer?
@@ -72,13 +98,15 @@ final class CalendarService {
         }
     }
 
-    /// Reference-counted, like SystemMonitor: reads while the Live tab is on screen.
+    /// Reference-counted. The app holds one subscription for the Join button, the Live tab another.
+    /// Every 15 seconds it re-picks from the events it has, so the Join button appears on time;
+    /// EventKit is asked again once a minute, or as soon as the calendar changes.
     func start() {
         subscribers += 1
         guard timer == nil else { return }
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+        timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
         }
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
@@ -94,13 +122,22 @@ final class CalendarService {
         observer = nil
     }
 
+    private func tick() {
+        if let queriedAt, Date().timeIntervalSince(queriedAt) < 60 {
+            apply(events, now: .now)
+        } else {
+            refresh()
+        }
+    }
+
     func refresh() {
-        access = Self.currentAccess
-        guard access == .allowed else { next = nil; return }
         let now = Date()
+        queriedAt = now
+        access = Self.currentAccess
+        guard access == .allowed else { return apply([], now: now) }
         let predicate = store.predicateForEvents(withStart: now.addingTimeInterval(-12 * 3600),
                                                  end: now.addingTimeInterval(24 * 3600), calendars: nil)
-        let events = store.events(matching: predicate)
+        let found = store.events(matching: predicate)
             .filter { $0.status != .canceled && !Self.declined($0) }
             .map { event in
                 UpcomingEvent(id: event.calendarItemIdentifier, title: event.title ?? "Untitled", start: event.startDate,
@@ -108,7 +145,24 @@ final class CalendarService {
                               link: [event.url?.absoluteString, event.location, event.notes].compactMap { $0 }
                                   .lazy.compactMap(CalendarMath.meetingLink(in:)).first)
             }
-        next = CalendarMath.pick(events, now: now)
+        apply(found, now: now)
+    }
+
+    /// Picks what to show from a list of events. Internal so the screenshot run can set it.
+    func apply(_ events: [UpcomingEvent], now: Date) {
+        self.events = events
+        let next = CalendarMath.pick(events, now: now)
+        if next != self.next { self.next = next }
+        let joinable = CalendarMath.joinable(events, now: now, joined: joined)
+        if joinable != self.joinable { self.joinable = joinable }
+    }
+
+    /// Opens the meeting link and takes the Join button off the notch.
+    func join(_ event: UpcomingEvent) {
+        guard let link = event.link else { return }
+        NSWorkspace.shared.open(link)
+        joined.insert(event.id)
+        apply(events, now: .now)
     }
 
     private static func declined(_ event: EKEvent) -> Bool {

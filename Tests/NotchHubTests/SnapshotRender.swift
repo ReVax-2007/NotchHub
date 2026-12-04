@@ -72,6 +72,13 @@ struct SnapshotRender {
         try render("collapsed-timer", expanded: false, tab: .live)
         try render("live-timer", expanded: true, tab: .live)
         services.timer.cancel()
+        services.lowBattery.receive([DeviceBattery(name: "Magic Mouse", percent: 9, kind: "Mouse")])
+        try render("collapsed-low-battery", expanded: false, tab: .usage)
+        services.calendar.apply([UpcomingEvent(id: "m", title: "Design review", start: Date().addingTimeInterval(50),
+                                               end: Date().addingTimeInterval(1850), link: URL(string: "https://meet.google.com/abc"))],
+                                now: .now)
+        try render("collapsed-join", expanded: false, tab: .usage)
+        services.calendar.apply([], now: .now)
         let field = TimerLengthField(start: { _ in }, close: {}).padding(10).frame(width: 178)
             .background(Color.black).environment(\.colorScheme, .dark)
         try write(field, size: CGSize(width: 178, height: 40), to: dir.appending(path: "timer-length-field.png"))

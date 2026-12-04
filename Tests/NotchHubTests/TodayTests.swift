@@ -150,3 +150,58 @@ struct NotchTimerTests {
         #expect(NotchTimer.short(30) == "30s" && NotchTimer.short(61) == "2m")
     }
 }
+
+struct JoinButtonTests {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let link = URL(string: "https://meet.google.com/abc-defg-hij")
+
+    private func meeting(_ id: String, in minutes: Double, link: URL?, length: Double = 30) -> UpcomingEvent {
+        UpcomingEvent(id: id, title: id, start: now.addingTimeInterval(minutes * 60),
+                      end: now.addingTimeInterval((minutes + length) * 60), link: link)
+    }
+
+    @Test func offersAMeetingFromAMinuteBeforeToTenAfter() {
+        #expect(CalendarMath.joinable([meeting("A", in: 2, link: link)], now: now) == nil)
+        #expect(CalendarMath.joinable([meeting("A", in: 1, link: link)], now: now)?.id == "A")
+        #expect(CalendarMath.joinable([meeting("A", in: -9, link: link)], now: now)?.id == "A")
+        #expect(CalendarMath.joinable([meeting("A", in: -10, link: link)], now: now) == nil)
+        #expect(CalendarMath.joinable([meeting("A", in: -3, link: link, length: 2)], now: now) == nil)  // already over
+        #expect(CalendarMath.joinable([meeting("A", in: 0.5, link: nil)], now: now) == nil)
+    }
+
+    @Test func prefersTheEarlierMeetingAndSkipsJoinedOnes() {
+        let events = [meeting("Late", in: 0.5, link: link), meeting("Early", in: -5, link: link)]
+        #expect(CalendarMath.joinable(events, now: now)?.id == "Early")
+        #expect(CalendarMath.joinable(events, now: now, joined: ["Early"])?.id == "Late")
+    }
+
+    @Test func labelsTheEar() {
+        #expect(CalendarMath.joinLabel(meeting("A", in: 0.6, link: link), now: now) == "1m")
+        #expect(CalendarMath.joinLabel(meeting("A", in: -1, link: link), now: now) == "now")
+    }
+}
+
+struct LowBatteryTests {
+    private func device(_ name: String, _ percent: Int) -> DeviceBattery { DeviceBattery(name: name, percent: percent, kind: name) }
+
+    @Test func warnsOncePerCharge() {
+        var (low, warned) = LowBatteryRule.check([device("Mouse", 40), device("AirPods", 15), device("Keyboard", 9)], warned: [])
+        #expect(low.map(\.name) == ["Keyboard", "AirPods"])
+        (low, warned) = LowBatteryRule.check([device("AirPods", 12), device("Keyboard", 8)], warned: warned)
+        #expect(low.isEmpty)
+        (low, warned) = LowBatteryRule.check([device("AirPods", 18)], warned: warned)  // not charged enough to re-arm
+        (low, warned) = LowBatteryRule.check([device("AirPods", 14)], warned: warned)
+        #expect(low.isEmpty)
+        (low, warned) = LowBatteryRule.check([device("AirPods", 80)], warned: warned)
+        (low, _) = LowBatteryRule.check([device("AirPods", 15)], warned: warned)
+        #expect(low.map(\.name) == ["AirPods"])
+    }
+
+    @MainActor @Test func showsTheLowestDeviceThenHides() async throws {
+        let watch = LowBatteryWatch()
+        watch.receive([device("Mouse", 12), device("Keyboard", 5)])
+        #expect(watch.showing?.name == "Keyboard")
+        watch.receive([device("Mouse", 12), device("Keyboard", 5)])
+        #expect(watch.showing?.name == "Keyboard")  // still showing, not re-shown
+    }
+}

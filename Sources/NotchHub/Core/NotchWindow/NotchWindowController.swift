@@ -87,6 +87,14 @@ final class NotchWindowController {
             .insetBy(dx: 0, dy: -2)
     }
 
+    /// The closed notch's left ear while it holds a meeting's Join button. Hovering there doesn't
+    /// open the tray, so the button can be clicked.
+    private var joinEarRect: CGRect? {
+        guard !model.isExpanded, services.calendar.joinable != nil else { return nil }
+        let rect = collapsedRect
+        return CGRect(x: rect.minX, y: rect.minY, width: NotchViewModel.earWidth + 6, height: rect.height)
+    }
+
     private var expandedRect: CGRect {
         model.geometry.screenRect(forShapeSize: NotchViewModel.expandedSize).insetBy(dx: -8, dy: -8)
     }
@@ -168,10 +176,14 @@ final class NotchWindowController {
         if model.isHovering != hovering {
             withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { model.isHovering = hovering }
         }
-        if inside {
+        if inside, joinEarRect?.contains(point) == true {
+            hoverWork?.cancel()
+            hoverWork = nil
+        } else if inside {
             guard !model.isExpanded, hoverWork == nil else { return }
             let work = DispatchWorkItem { [weak self] in
-                guard let self, self.collapsedRect.contains(NSEvent.mouseLocation) else { return }
+                let point = NSEvent.mouseLocation
+                guard let self, self.collapsedRect.contains(point), self.joinEarRect?.contains(point) != true else { return }
                 self.expand(tab: nil)
             }
             hoverWork = work

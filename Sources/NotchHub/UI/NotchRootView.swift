@@ -11,11 +11,14 @@ struct NotchRootView: View {
     @Environment(MediaService.self) private var media
     @Environment(NotchTimer.self) private var timer
     @Environment(VolumeWatcher.self) private var volume
+    @Environment(LowBatteryWatch.self) private var lowBattery
+    @Environment(CalendarService.self) private var calendar
     @State private var dropTargeted = false
 
     private var shapeSize: CGSize {
         model.isExpanded ? NotchViewModel.expandedSize
-            : model.collapsedSize(showsIndicators: NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer, volume: volume))
+            : model.collapsedSize(showsIndicators: NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer,
+                                                                           volume: volume, lowBattery: lowBattery, calendar: calendar))
     }
 
     var body: some View {
@@ -45,7 +48,7 @@ struct NotchRootView: View {
                 .shadow(color: .black.opacity(expanded ? 0.55 : 0), radius: 24, y: 12)
         )
         .contentShape(shape)
-        .onTapGesture { if !expanded { model.expand(!agents.alerts.isEmpty ? .usage : media.isPlaying || timer.isRunning ? .live : nil) } }
+        .onTapGesture { if !expanded { model.expand(!agents.alerts.isEmpty ? .usage : media.isPlaying || timer.isRunning || lowBattery.showing != nil ? .live : nil) } }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
             loadFileURLs(providers) { shelf.addFiles($0) }
             model.select(.apps, animated: false)
@@ -69,13 +72,16 @@ func loadFileURLs(_ providers: [NSItemProvider], into handler: @escaping @MainAc
 /// When the collapsed notch grows ears. Shared by the view and the window's hit area.
 @MainActor
 enum NotchIndicators {
-    static func visible(usage: AIUsageService, agents: AgentAlerts, media: MediaService, timer: NotchTimer, volume: VolumeWatcher) -> Bool {
+    static func visible(usage: AIUsageService, agents: AgentAlerts, media: MediaService, timer: NotchTimer, volume: VolumeWatcher,
+                        lowBattery: LowBatteryWatch, calendar: CalendarService) -> Bool {
         !usage.attentionItems.isEmpty || !agents.alerts.isEmpty || media.isPlaying || timer.isRunning || volume.isShowing
+            || lowBattery.showing != nil || calendar.joinable != nil
     }
 }
 
-/// Collapsed: blends into the hardware notch. When something needs a glance (an agent, a limit,
-/// music, a timer, a volume change), small ears appear on either side.
+/// Collapsed: blends into the hardware notch. When something needs a glance (a meeting about to
+/// start, a device running low, an agent, a limit, music, a timer, a volume change), small ears
+/// appear on either side. A meeting's Join button always takes the left ear, so it stays put to click.
 private struct CollapsedNotchView: View {
     let geometry: NotchGeometry
     @Environment(AIUsageService.self) private var usage
@@ -83,13 +89,21 @@ private struct CollapsedNotchView: View {
     @Environment(MediaService.self) private var media
     @Environment(NotchTimer.self) private var timer
     @Environment(VolumeWatcher.self) private var volume
+    @Environment(LowBatteryWatch.self) private var lowBattery
+    @Environment(CalendarService.self) private var calendar
 
     var body: some View {
         let items = usage.attentionItems
-        if NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer, volume: volume) {
+        if NotchIndicators.visible(usage: usage, agents: agents, media: media, timer: timer, volume: volume,
+                                   lowBattery: lowBattery, calendar: calendar) {
             HStack(spacing: 0) {
                 Group {
-                    if volume.isShowing {
+                    if let meeting = calendar.joinable {
+                        JoinEar(meeting: meeting) { calendar.join(meeting) }
+                    } else if let device = lowBattery.showing {
+                        Image(systemName: device.symbol).font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(UsageLevel.critical.color)
+                    } else if volume.isShowing {
                         Image(systemName: volume.symbol).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
                     } else if let alert = agents.mostUrgent {
                         AlertBadge(alert: alert, count: agents.alerts.count)
@@ -110,7 +124,16 @@ private struct CollapsedNotchView: View {
                 Spacer(minLength: geometry.notchRect.width)
                 let peak = items.map(\.peakFraction).max() ?? 0
                 ZStack {
-                    if volume.isShowing {
+                    if let meeting = calendar.joinable {
+                        TimelineView(.periodic(from: .now, by: 5)) { context in
+                            Text(CalendarMath.joinLabel(meeting, now: context.date))
+                                .font(.system(size: 9, weight: .bold).monospacedDigit())
+                                .foregroundStyle(UsageLevel.calm.color).fixedSize()
+                        }
+                    } else if let device = lowBattery.showing {
+                        Text("\(device.percent)%").font(.system(size: 9, weight: .bold).monospacedDigit())
+                            .foregroundStyle(UsageLevel.critical.color).fixedSize()
+                    } else if volume.isShowing {
                         EarRing(fraction: volume.muted ? 0 : Double(volume.level), color: .white)
                     } else if timer.isRunning {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -127,12 +150,31 @@ private struct CollapsedNotchView: View {
             }
             .frame(maxHeight: .infinity)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(([volume.isShowing ? "Volume \(volume.muted ? 0 : Int(volume.level * 100)) percent" : nil]
+            .accessibilityLabel(([calendar.joinable.map { "\($0.title) is starting, Join" },
+                                  lowBattery.showing.map { "\($0.name) battery low, \($0.percent) percent" },
+                                  volume.isShowing ? "Volume \(volume.muted ? 0 : Int(volume.level * 100)) percent" : nil]
                 + agents.alerts.map { "\($0.project): \($0.message)" }
                 + [media.isPlaying ? media.nowPlaying.map { "Playing \($0.title)" } : nil]
                 + [timer.isRunning ? "Timer, \(NotchTimer.format(timer.remaining(at: .now))) left" : nil]
                 + items.map { "\($0.name) \(Int($0.peakFraction * 100)) percent" }).compactMap { $0 }.joined(separator: ", "))
+            .accessibilityAction(named: "Join meeting") { calendar.joinable.map(calendar.join) }
         }
+    }
+}
+
+/// Left ear a minute before a meeting with a video link: one click joins it.
+private struct JoinEar: View {
+    let meeting: UpcomingEvent
+    let join: () -> Void
+
+    var body: some View {
+        Button(action: join) {
+            Image(systemName: "video.fill").font(.system(size: 9.5, weight: .bold)).foregroundStyle(UsageLevel.calm.color)
+                .frame(width: NotchViewModel.earWidth, height: 24)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleStyle())
+        .help("Join \(meeting.title)")
     }
 }
 

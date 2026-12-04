@@ -54,7 +54,7 @@ Settings has four tabs: General, Notch, Claude Code and Alerts. With the tray op
 | Accessibility | listing menu bar items, opening them, moving them across the divider, global Esc |
 | Screen Recording | real images of menu bar items (falls back to app icons) |
 | Automation (Music, Spotify) | the current track at launch, artwork and playback controls |
-| Calendars | the next event and its meeting link in the Today card; asked only when you click Show Calendar |
+| Calendars | the next event and its meeting link in the Today card, and the Join icon on the closed notch; asked only when you click Show Calendar |
 
 An ad-hoc build pins its requirement to the bundle identifier, so permissions survive rebuilds. The tradeoff: anything signed as `dev.notchhub.NotchHub` on this Mac would match those grants. A certificate (see Signing) removes that.
 
@@ -102,9 +102,11 @@ Shelf files have AirDrop, Compress (a zip beside the file, added to the shelf) a
 
 The Live tab's **Today** card shows your next calendar event: the one in progress, or the next one once it's 15 minutes away. Zoom, Meet, Teams and Webex links get a **Join** button; click the event to open it in Calendar. All-day, cancelled and declined events are skipped, and events never leave the Mac.
 
+A minute before a meeting with one of those links, the closed notch shows a green video icon and the minutes to go. Click the icon to join; the pointer resting on it doesn't open the tray. It stays until you join or until ten minutes after the start.
+
 Under it, start a 5, 15, 25 or 50-minute timer, or click **⋯** and type any length up to a day: `10` (minutes), `1:30`, `90s`, `1h 30m`. The last length you typed is offered again; press Return on the empty field to reuse it. While a timer runs, the closed notch shows the minutes left and a ring; **+** adds five minutes. At the end NotchHub plays a sound and posts a notification. A running timer carries on if NotchHub quits or the Mac restarts; if it ran out meanwhile, you get a notification saying when.
 
-The System card lists connected Bluetooth devices' charge (AirPods, headphones, Apple's mice, keyboards and trackpads), read every five minutes while it's on screen.
+The System card lists connected Bluetooth devices' charge (AirPods, headphones, Apple's mice, keyboards and trackpads), read every five minutes while it's on screen. In the background they're read every 15 minutes: when one drops to 15% or less, the closed notch shows it in red for a few seconds, once per charge.
 
 When the volume or mute changes, the closed notch shows a speaker and the level for a moment. macOS's own volume overlay still appears; Settings → General turns NotchHub's off.
 
