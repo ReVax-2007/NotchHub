@@ -125,14 +125,16 @@ Each hook runs NotchHub's own binary with `--agent-hook`. It reads the event fro
 
 ## Resource budget
 
-Measured on 3 December 2026 on an M-series MacBook, averaged over 20 to 30 seconds:
+Measured on an M-series MacBook: the first row on 3 December 2026 over 30 seconds, the others on 7 December over 3 minutes:
 
 | | CPU | Memory |
 |---|---|---|
 | NotchHub, closed, an agent working (pulsing dot) | 0.4% | about 38 MB |
+| NotchHub, closed, nothing showing | 0.33% | |
+| NotchHub, closed, a timer running | 0.25% | |
 | Now Playing bridge (`perl`) | 0.0% | about 7 MB |
 
-The budget is under 1% CPU while the notch is closed. Looping animations (the pulsing dot, the alert bell and the waveform) run in Core Animation (`LayerAnimations.swift`). Before that change, a single pulsing dot cost 6.6% CPU, because SwiftUI re-laid out the whole notch on every frame. Expect a short burst of work for about 15 seconds after launch, while the menu bar is scanned.
+The budget is under 1% CPU while the notch is closed. Looping animations (the pulsing dot, the alert bell and the waveform) run in Core Animation (`LayerAnimations.swift`). Before that change, a single pulsing dot cost 6.6% CPU, because SwiftUI re-laid out the whole notch on every frame. Expect a short burst of work for about 15 seconds after launch, while the menu bar is scanned, and brief spikes when usage refreshes (once a minute). Measure over a few minutes, not seconds.
 
 To measure again:
 

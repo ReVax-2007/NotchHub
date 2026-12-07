@@ -72,6 +72,9 @@ struct SnapshotRender {
         try render("collapsed-timer", expanded: false, tab: .live)
         try render("live-timer", expanded: true, tab: .live)
         services.timer.cancel()
+        services.volume.show(level: 0.62, muted: false)
+        try render("collapsed-volume", expanded: false, tab: .usage)
+        try await Task.sleep(for: VolumeWatcher.showFor + .milliseconds(200))  // let it hide again
         services.lowBattery.receive([DeviceBattery(name: "Magic Mouse", percent: 9, kind: "Mouse")])
         try render("collapsed-low-battery", expanded: false, tab: .usage)
         services.calendar.apply([UpcomingEvent(id: "m", title: "Design review", start: Date().addingTimeInterval(50),

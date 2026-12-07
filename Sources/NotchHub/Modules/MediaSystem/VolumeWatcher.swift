@@ -58,7 +58,11 @@ final class VolumeWatcher {
 
     private func changed() {
         guard let volume = read(Self.volumeAddress, as: Float32.self) else { return }
-        let mute = (read(Self.muteAddress, as: UInt32.self) ?? 0) != 0
+        show(level: volume, muted: (read(Self.muteAddress, as: UInt32.self) ?? 0) != 0)
+    }
+
+    /// Shows a new level for a moment. Internal so the screenshot run can call it.
+    func show(level volume: Float, muted mute: Bool) {
         guard volume != level || mute != muted else { return }
         (level, muted) = (volume, mute)
         guard UserDefaults.standard.object(forKey: SettingsKey.volumeInNotch) as? Bool ?? true else { return }

@@ -15,11 +15,13 @@ Each item gives the problem, where it is, the fix and a size: **S** under an hou
 ### K1. A running timer is lost when NotchHub quits (S): done 3 December
 `NotchTimer` keeps `endsAt` in memory only, so a restart or crash drops it silently. Save `endsAt` and `duration` in UserDefaults; on launch, resume a timer that hasn't ended and announce one that ended while NotchHub was closed.
 
-### K2. Split `LiveTabView.swift` (S)
+### K2. Split `LiveTabView.swift` (S): done 7 December
 It now holds five cards and their helpers in about 470 lines. Move each card to its own file under `Modules/MediaSystem/Live/`, as the Apps tab already does with its site views.
+Done: `Live/` holds `LiveTabView` (12 lines) and one file per card: Today (with the timer field), Now Playing (with the progress bar and `PlayerApp`), Clipboard and System.
 
-### K3. A volume snapshot, and the timer's CPU cost (S)
+### K3. A volume snapshot, and the timer's CPU cost (S): done 7 December
 CI snapshots cover the timer but not the volume ears; add a state that sets `VolumeWatcher` directly. Then measure idle CPU with a timer running (the ear redraws once a second) against the 1% budget in the README.
+Done: `VolumeWatcher.show(level:muted:)` drives a new `collapsed-volume` snapshot. Three-minute averages: 0.33% with the notch idle, 0.25% with a timer running, so the timer costs nothing measurable. Short bursts of up to 12% for a few seconds still show up in 5-second slices; the 60-second usage refresh (which lists Claude's transcript folders) and pointer movement are the likely causes, but the averages stay well under 1%.
 
 ### K4. VoiceOver pass over the Live tab (M)
 The Today card, device rows and timer buttons have labels, but nobody has walked the tab with VoiceOver. Check the reading order, that the event's tap target is reachable, and that the timer announces time left on request.
