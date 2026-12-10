@@ -13,16 +13,36 @@ extension MenuBarManager {
     /// The divider is recreated with macOS's "preferred position" default (points from the right
     /// edge) rather than ⌘-dragged: on a crowded notched bar the divider is often one of the
     /// items macOS can't draw, so there is nothing on screen to drag.
+    ///
+    /// Some Macs don't honour the preferred position, so the divider stays put and nothing hides.
+    /// Whatever is still in the menu bar afterwards is then moved one item at a time, the way
+    /// "Tuck into Notch" moves a single item.
     func tuckAllIntoNotch() async {
+        guard !isBusy, !isPressing else { return }
+        lastError = nil
         isBusy = true
-        defer { isBusy = false }
         NSStatusBar.system.removeStatusItem(divider)
         UserDefaults.standard.set(1.0, forKey: "NSStatusItem Preferred Position \(Self.dividerName)")
         divider = Self.makeDivider()
-        UserDefaults.standard.set(true, forKey: SettingsKey.menuBarTucked)
         setHiding(true)
         try? await Task.sleep(for: .milliseconds(500))
         await refresh()
+        isBusy = false
+
+        let left = items.filter { $0.isMovable && $0.placement == .visible }.map(\.key)
+        Self.log.notice("tuck all: \(left.count, privacy: .public) items still visible after moving the divider")
+        for key in left {
+            guard let item = items.first(where: { $0.key == key }), item.isMovable, item.placement == .visible else { continue }
+            await move(item, to: .notch)
+            if lastError != nil { break }
+        }
+        let remaining = tuckableCount
+        Self.log.notice("tuck all: \(remaining, privacy: .public) items still visible at the end")
+        if remaining == 0 {
+            UserDefaults.standard.set(true, forKey: SettingsKey.menuBarTucked)
+        } else if lastError == nil {
+            lastError = "Couldn't tuck \(remaining) item\(remaining == 1 ? "" : "s"). Right-click one and choose Tuck into Notch to try it alone."
+        }
     }
 
     /// Moves every item the layout names into its saved section, one at a time. Items the layout
