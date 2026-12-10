@@ -5,7 +5,8 @@
 #   CONFIG=debug        include developer hooks (default: release)
 #   SIGN_IDENTITY=...   codesign identity; default: the first "Developer ID Application",
 #                       "Apple Development" or "NotchHub Local Signing" (scripts/make-local-cert.sh)
-#                       certificate in the keychain, else ad-hoc
+#                       certificate in the keychain, else ad-hoc. SIGN_IDENTITY=- forces ad-hoc,
+#                       as CI releases are signed, even with a certificate in the keychain
 #   VERSION=1.2.0       marketing version (default: the one in Resources/Info.plist)
 #   INSTALL=0           build only, don't copy to ~/Applications
 set -e
@@ -30,7 +31,7 @@ SIGN_IDENTITY=$(scripts/signing-identity.sh)
 # Hardened runtime in every build, so a local build behaves like a notarized one.
 # Nested code is signed first, then the app seals it.
 BRIDGE="$APP/Contents/Frameworks/libNowPlayingBridge.dylib"
-if [ -n "$SIGN_IDENTITY" ]; then
+if [ -n "$SIGN_IDENTITY" ] && [ "$SIGN_IDENTITY" != "-" ]; then
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$BRIDGE"
     codesign --force --options runtime --timestamp --entitlements Resources/NotchHub.entitlements \
         --sign "$SIGN_IDENTITY" "$APP"
