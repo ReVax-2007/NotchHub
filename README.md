@@ -46,13 +46,23 @@ NotchHub is a native Swift and SwiftUI app for macOS 14 (Sonoma) and later. It h
 
 ## Install
 
-### Option A: download a release
+### Option A: Homebrew
 
-1. Open the repository's **Releases** page on GitHub and download `NotchHub-<version>.dmg` from the latest release. The repository is private, so you need access to it.
+```sh
+brew tap ReVax-2007/notchhub
+brew trust revax-2007/notchhub      # Homebrew 7 asks you to trust a tap once
+brew install --cask notchhub
+```
+
+Update with `brew upgrade --cask notchhub`. The cask installs the release DMG and checks it against the checksum pinned in the [tap](https://github.com/ReVax-2007/homebrew-notchhub). The first launch still needs **Open Anyway**, as below.
+
+### Option B: download a release
+
+1. Download `NotchHub-<version>.dmg` from the latest release on the [Releases page](https://github.com/ReVax-2007/NotchHub/releases/latest).
 2. Open the DMG and drag **NotchHub** onto the **Applications** shortcut.
 3. Open NotchHub from Applications.
 
-A release is notarized only when the repository has a Developer ID certificate set up (see [Releases](#releases)). Releases built without one, which includes 0.2.0, are ad-hoc signed, and macOS blocks their first launch. To allow it:
+A release is notarized only when the repository has a Developer ID certificate set up (see [Releases](#releases)). Releases built without one, which so far is all of them, are ad-hoc signed, and macOS blocks their first launch. To allow it:
 
 1. Try to open NotchHub once, and close the warning.
 2. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the NotchHub message.
@@ -60,7 +70,7 @@ A release is notarized only when the repository has a Developer ID certificate s
 
 You only need to do this once per downloaded version.
 
-### Option B: build from source
+### Option C: build from source
 
 ```sh
 git clone https://github.com/ReVax-2007/NotchHub.git
@@ -539,7 +549,7 @@ Release builds don't include this.
 
 Push a tag such as `v0.3.0`. The **Release** workflow (`.github/workflows/release.yml`) builds `NotchHub-0.3.0.dmg` and publishes a GitHub Release with it.
 
-It signs and notarizes when the repository has these secrets: `DEVELOPER_ID_P12` (the exported certificate, base64), `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY` (an App Store Connect API key's `.p8`), `NOTARY_KEY_ID` and `NOTARY_ISSUER`. Without them the DMG is ad-hoc signed, and people who download it have to use **Open Anyway** (see [Install](#option-a-download-a-release)).
+It signs and notarizes when the repository has these secrets: `DEVELOPER_ID_P12` (the exported certificate, base64), `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY` (an App Store Connect API key's `.p8`), `NOTARY_KEY_ID` and `NOTARY_ISSUER`. Without them the DMG is ad-hoc signed, and people who download it have to use **Open Anyway** (see [Install](#option-b-download-a-release)).
 
 To build and notarize a DMG on your own Mac instead:
 
@@ -579,4 +589,6 @@ Subtract the first CPU time from the second and divide by 180 seconds: that's th
 
 ## License
 
-Copyright © 2026 ReVax-2007. All rights reserved. This source is private: no license is granted to use, copy, modify or distribute it without written permission. See `LICENSE`.
+NotchHub is source-available, not open source. You may use it, study it and change it for yourself, free of charge, including at work. You may not sell it or distribute it, original or modified, in any form, including as a DMG, binary or package-manager cask: get it from this repository or its [Homebrew tap](https://github.com/ReVax-2007/homebrew-notchhub). Contributions are welcome as pull requests. See [`LICENSE`](LICENSE) for the full terms.
+
+Copyright © 2026 Xavier Voet.
