@@ -113,7 +113,7 @@ struct SetupItem: Identifiable {
                       detail: automation.detail, doneDetail: "Allowed.", isDone: automation.isAllowed,
                       action: automation.action),
             SetupItem(id: "calendar", title: "Calendar",
-                      detail: "Shows your next event in the Live tab, with a Join button for Zoom, Meet and Teams.",
+                      detail: "Shows your next seven days on the Calendar page, with a Join button for Zoom, Meet and Teams.",
                       doneDetail: "Allowed.", isDone: CalendarService.currentAccess == .allowed,
                       action: Action(label: CalendarService.currentAccess == .notAsked ? "Allow…" : "Open Settings…") {
                           if CalendarService.currentAccess == .notAsked {

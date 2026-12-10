@@ -52,26 +52,68 @@ enum CalendarMath {
         event.start > now ? "\(Int((event.start.timeIntervalSince(now) / 60).rounded(.up)))m" : "now"
     }
 
-    /// "in 12 min", "now", "at 14:30" (tomorrow: "tomorrow 09:00").
+    /// "in 12 min", "now", "at 14:30", "tomorrow 09:00", "Friday 09:00".
     static func when(_ event: UpcomingEvent, now: Date, calendar: Calendar = .current) -> String {
         if event.start <= now { return "Now · until \(event.end.formatted(date: .omitted, time: .shortened))" }
         let minutes = Int((event.start.timeIntervalSince(now) / 60).rounded(.up))
         if minutes < 60 { return "In \(minutes) min" }
         let time = event.start.formatted(date: .omitted, time: .shortened)
-        return calendar.isDate(event.start, inSameDayAs: now) ? "At \(time)" : "Tomorrow \(time)"
+        if calendar.isDate(event.start, inSameDayAs: now) { return "At \(time)" }
+        return "\(dayTitle(event.start, now: now, calendar: calendar)) \(time)"
+    }
+
+    /// How many days the Calendar page looks ahead, today included.
+    static let agendaDays = 7
+
+    static func agendaEnd(now: Date, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .day, value: agendaDays, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(Double(agendaDays) * 86_400)
+    }
+
+    /// Events not over yet, by start; all-day events first within their day.
+    static func agenda(_ events: [UpcomingEvent], now: Date) -> [UpcomingEvent] {
+        events.filter { $0.end > now }.sorted {
+            ($0.start, $0.isAllDay ? 0 : 1, $0.title) < ($1.start, $1.isAllDay ? 0 : 1, $1.title)
+        }
+    }
+
+    /// The agenda by day. An event that started on an earlier day and is still going counts as today.
+    static func days(_ agenda: [UpcomingEvent], now: Date, calendar: Calendar = .current) -> [(day: Date, events: [UpcomingEvent])] {
+        let today = calendar.startOfDay(for: now)
+        let grouped = Dictionary(grouping: agenda) { max(calendar.startOfDay(for: $0.start), today) }
+        return grouped.keys.sorted().map { day in
+            (day, grouped[day]!.sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) })
+        }
+    }
+
+    /// "Today", "Tomorrow", then the weekday ("Friday") within the week.
+    static func dayTitle(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return "Today" }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
+            return "Tomorrow"
+        }
+        return date.formatted(.dateTime.weekday(.wide))
+    }
+
+    /// "09:00 – 09:30", or "All day".
+    static func timeRange(_ event: UpcomingEvent) -> String {
+        if event.isAllDay { return "All day" }
+        return "\(event.start.formatted(date: .omitted, time: .shortened)) – \(event.end.formatted(date: .omitted, time: .shortened))"
     }
 }
 
-/// The next calendar event for the Live tab and the closed notch's Join button, read with
+/// The Calendar page's next event and agenda, and the closed notch's Join button, read with
 /// EventKit. Nothing is read until you allow calendar access; events never leave the Mac.
 @MainActor @Observable
 final class CalendarService {
     enum Access { case notAsked, denied, allowed }
 
-    private(set) var access: Access = CalendarService.currentAccess
+    /// Set by `refresh()`; the screenshot run sets it directly.
+    var access: Access = CalendarService.currentAccess
     private(set) var next: UpcomingEvent?
     /// A meeting about to start, for the closed notch's Join button.
     private(set) var joinable: UpcomingEvent?
+    /// Everything not over yet in the next `CalendarMath.agendaDays` days, in order.
+    private(set) var agenda: [UpcomingEvent] = []
     /// Whether a Google account's calendars are on this Mac.
     private(set) var hasGoogle = false
 
@@ -119,7 +161,7 @@ final class CalendarService {
         }
     }
 
-    /// Reference-counted. The app holds one subscription for the Join button, the Live tab another.
+    /// Reference-counted. The app holds one subscription for the Join button, the Calendar page another.
     /// Every 15 seconds it re-picks from the events it has, so the Join button appears on time;
     /// EventKit is asked again once a minute, or as soon as the calendar changes.
     func start() {
@@ -158,7 +200,7 @@ final class CalendarService {
         guard access == .allowed else { return apply([], now: now) }
         hasGoogle = store.sources.contains { Self.isGoogle(sourceTitle: $0.title) }
         let predicate = store.predicateForEvents(withStart: now.addingTimeInterval(-12 * 3600),
-                                                 end: now.addingTimeInterval(24 * 3600), calendars: nil)
+                                                 end: CalendarMath.agendaEnd(now: now), calendars: nil)
         let found = store.events(matching: predicate)
             .filter { $0.status != .canceled && !Self.declined($0) }
             .map { event in
@@ -175,6 +217,8 @@ final class CalendarService {
         self.events = events
         let next = CalendarMath.pick(events, now: now)
         if next != self.next { self.next = next }
+        let agenda = CalendarMath.agenda(events, now: now)
+        if agenda != self.agenda { self.agenda = agenda }
         let joinable = CalendarMath.joinable(events, now: now, joined: joined)
         if joinable != self.joinable { self.joinable = joinable }
     }

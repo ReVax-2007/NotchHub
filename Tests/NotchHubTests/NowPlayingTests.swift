@@ -147,9 +147,9 @@ struct TabSelectionTests {
 
     @Test func turningPastTheLastPageBouncesAndStays() async throws {
         let model = model()
-        model.select(.live, animated: false)
+        model.select(NotchTab.allCases.last!, animated: false)
         model.turnPage(forward: true)
-        #expect(model.tab == .live)
+        #expect(model.tab == NotchTab.allCases.last!)
         #expect(model.edgeNudge < 0)  // pulled the way the fingers went
         try await Task.sleep(for: .milliseconds(150))
         #expect(model.edgeNudge == 0)
@@ -171,7 +171,7 @@ struct TabSelectionTests {
         model.select(.usage, animated: false)
         #expect(model.neighbour(forward: false) == nil)
         #expect(model.neighbour(forward: true) == .menuBar)
-        model.select(.live, animated: false)
+        model.select(NotchTab.allCases.last!, animated: false)
         #expect(model.movedForward)
         #expect(model.neighbour(forward: true) == nil)
         model.select(.apps, animated: false)

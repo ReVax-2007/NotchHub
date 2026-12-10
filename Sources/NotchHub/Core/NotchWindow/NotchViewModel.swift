@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum NotchTab: Int, CaseIterable, Identifiable {
-    case usage = 1, menuBar, apps, live
+    case usage = 1, menuBar, apps, live, calendar
 
     var id: Int { rawValue }
 
@@ -11,6 +11,7 @@ enum NotchTab: Int, CaseIterable, Identifiable {
         case .menuBar: "Menu Bar"
         case .apps: "Apps"
         case .live: "Live"
+        case .calendar: "Calendar"
         }
     }
 
@@ -20,6 +21,7 @@ enum NotchTab: Int, CaseIterable, Identifiable {
         case .menuBar: "menubar.rectangle"
         case .apps: "square.grid.2x2"
         case .live: "waveform"
+        case .calendar: "calendar"
         }
     }
 }

@@ -81,6 +81,23 @@ struct SnapshotRender {
                                                end: Date().addingTimeInterval(1850), link: URL(string: "https://meet.google.com/abc"))],
                                 now: .now)
         try render("collapsed-join", expanded: false, tab: .usage)
+        let day = Calendar.current.startOfDay(for: .now)
+        func at(_ dayOffset: Int, _ hour: Double) -> Date { day.addingTimeInterval(Double(dayOffset) * 86_400 + hour * 3600) }
+        services.calendar.start()  // already running, so opening the page doesn't reload real events over these
+        services.calendar.access = .allowed
+        services.calendar.apply([
+            UpcomingEvent(id: "a", title: "Design review", start: Date().addingTimeInterval(8 * 60), end: Date().addingTimeInterval(38 * 60),
+                          calendarColor: .systemOrange, link: URL(string: "https://meet.google.com/abc")),
+            UpcomingEvent(id: "b", title: "Lunch with Sam", start: Date().addingTimeInterval(2 * 3600), end: Date().addingTimeInterval(3 * 3600),
+                          calendarColor: .systemGreen),
+            UpcomingEvent(id: "c", title: "Public holiday", start: at(1, 0), end: at(2, 0), isAllDay: true, calendarColor: .systemRed),
+            UpcomingEvent(id: "d", title: "Weekly planning", start: at(1, 9.5), end: at(1, 10), calendarColor: .systemBlue,
+                          link: URL(string: "https://us02web.zoom.us/j/1")),
+            UpcomingEvent(id: "e", title: "Dentist", start: at(3, 15), end: at(3, 16), calendarColor: .systemPurple),
+        ], now: .now)
+        try render("calendar-week", expanded: true, tab: .calendar)
+        services.calendar.stop()
+        services.calendar.access = CalendarService.currentAccess
         services.calendar.apply([], now: .now)
         let field = TimerLengthField(start: { _ in }, close: {}).padding(10).frame(width: 178)
             .background(Color.black).environment(\.colorScheme, .dark)

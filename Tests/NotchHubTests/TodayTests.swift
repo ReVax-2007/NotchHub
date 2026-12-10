@@ -216,3 +216,40 @@ struct GoogleCalendarTests {
         #expect(!CalendarService.isGoogle(sourceTitle: "Exchange"))
     }
 }
+
+struct AgendaTests {
+    let calendar = Calendar(identifier: .gregorian)
+    var now: Date { calendar.date(from: DateComponents(timeZone: .current, year: 2026, month: 12, day: 9, hour: 14))! }
+
+    private func event(_ id: String, hoursFromNow start: Double, for hours: Double = 1, allDay: Bool = false) -> UpcomingEvent {
+        UpcomingEvent(id: id, title: id, start: now.addingTimeInterval(start * 3600),
+                      end: now.addingTimeInterval((start + hours) * 3600), isAllDay: allDay)
+    }
+
+    @Test func dropsFinishedEventsAndSortsTheRest() {
+        let agenda = CalendarMath.agenda([event("later", hoursFromNow: 30), event("done", hoursFromNow: -3),
+                                          event("soon", hoursFromNow: 1), event("going", hoursFromNow: -0.5)], now: now)
+        #expect(agenda.map(\.id) == ["going", "soon", "later"])
+    }
+
+    @Test func groupsByDayWithOngoingEventsUnderToday() {
+        let yesterdayStart = event("overnight", hoursFromNow: -20, for: 22)
+        let days = CalendarMath.days([yesterdayStart, event("tomorrow", hoursFromNow: 20), event("soon", hoursFromNow: 1)],
+                                     now: now, calendar: calendar)
+        #expect(days.count == 2)
+        #expect(days[0].events.map(\.id) == ["overnight", "soon"])
+        #expect(CalendarMath.dayTitle(days[0].day, now: now, calendar: calendar) == "Today")
+        #expect(CalendarMath.dayTitle(days[1].day, now: now, calendar: calendar) == "Tomorrow")
+    }
+
+    @Test func looksSevenDaysAheadFromMidnight() {
+        let end = CalendarMath.agendaEnd(now: now, calendar: calendar)
+        #expect(end == calendar.date(byAdding: .day, value: 7, to: calendar.startOfDay(for: now)))
+        #expect(CalendarMath.timeRange(event("x", hoursFromNow: 0, allDay: true)) == "All day")
+    }
+
+    @Test func laterDaysAreNamed() {
+        let friday = now.addingTimeInterval(2 * 86_400)
+        #expect(CalendarMath.dayTitle(friday, now: now, calendar: calendar) == friday.formatted(.dateTime.weekday(.wide)))
+    }
+}

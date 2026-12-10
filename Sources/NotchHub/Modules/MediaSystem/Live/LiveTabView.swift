@@ -5,7 +5,7 @@ struct LiveTabView: View {
         HStack(spacing: 10) {
             NowPlayingCard().frame(maxWidth: .infinity)
             ClipboardCard().frame(maxWidth: .infinity)
-            TodayCard().frame(width: 178)
+            TimerCard().frame(width: 168)
             SystemCard().frame(width: 164)
         }
     }

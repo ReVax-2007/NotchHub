@@ -1,13 +1,14 @@
 # NotchHub
 
-NotchHub turns the camera notch on a Mac into a tray. When the tray is closed, the notch looks like the hardware notch, with small indicators ("ears") on either side when something needs a glance. Hover over the notch, click it or press **⌃⌥Space**, and it grows into a panel with four pages:
+NotchHub turns the camera notch on a Mac into a tray. When the tray is closed, the notch looks like the hardware notch, with small indicators ("ears") on either side when something needs a glance. Hover over the notch, click it or press **⌃⌥Space**, and it grows into a panel with five pages:
 
 | Page | What it holds |
 |---|---|
 | **AI** | How much of your Claude Code, Codex CLI and Antigravity limits you've used, with reset countdowns and a 7-day history, plus Claude Code and Codex sessions that are waiting for you or have finished. |
 | **Menu Bar** | The menu bar items NotchHub hides, as a searchable grid you can click, rearrange and save as layouts. It works like Ice or Bartender. |
 | **Apps** | Pinned and running apps, pinned websites, and a file shelf you can drop files onto. |
-| **Live** | Now Playing for any app, clipboard history and a scratch note, your next calendar event with a Join button, a timer, and CPU, memory, network and battery readouts, including Bluetooth devices. |
+| **Live** | Now Playing for any app, clipboard history and a scratch note, a timer, and CPU, memory, network and battery readouts, including Bluetooth devices. |
+| **Calendar** | Your next event with a Join button, and everything in the next seven days, from every calendar on the Mac, Google Calendar included. |
 
 NotchHub is a native Swift and SwiftUI app for macOS 14 (Sonoma) and later. It has no Dock icon and runs in the background. Apart from three optional requests listed under [Privacy](#privacy-and-network-use), nothing leaves your Mac.
 
@@ -23,6 +24,7 @@ NotchHub is a native Swift and SwiftUI app for macOS 14 (Sonoma) and later. It h
   - [Menu Bar page](#menu-bar-page)
   - [Apps page](#apps-page)
   - [Live page](#live-page)
+  - [Calendar page](#calendar-page)
   - [Claude Code and Codex alerts](#claude-code-and-codex-alerts)
 - [Keyboard and gestures](#keyboard-and-gestures)
 - [Settings](#settings)
@@ -102,7 +104,7 @@ The first time NotchHub opens, the **Setup Checklist** window appears. Each row 
 | **Accessibility** | Listing, opening and moving menu bar items, and closing the tray with Esc from any app. | Asks macOS, then opens Privacy & Security → Accessibility. Turn NotchHub on there. |
 | **Screen Recording** | Real pictures of menu bar items in the grid. Without it, tiles show the app's icon. | Asks macOS, then opens Privacy & Security → Screen & System Audio Recording. |
 | **Music and Spotify** | Reading the current track from these two apps, and sending play, pause and skip, when the system's Now Playing doesn't answer. | Asks for Automation access. If neither app has run yet, macOS asks the first time one plays. |
-| **Calendar** | Your next event and its meeting link on the Live page, and the Join icon on the closed notch. | Shows macOS's calendar prompt, or opens Privacy & Security → Calendars if you declined before. |
+| **Calendar** | Your next seven days and meeting links on the Calendar page, and the Join icon on the closed notch. | Shows macOS's calendar prompt, or opens Privacy & Security → Calendars if you declined before. |
 | **Google Calendar** | Your Google calendars, with Join for Google Meet. | Opens System Settings → Internet Accounts. Sign in to Google there, with Calendars on. Shows **Connected** once your Google calendars are on the Mac. |
 | **Claude Code alerts** | A bell in the notch when Claude Code needs you, and a check when it finishes. | Installs NotchHub's hooks in `~/.claude/settings.json` (see [Claude Code alerts](#claude-code-alerts)). |
 | **Open at login** | Starting NotchHub when you log in. | Registers NotchHub as a login item. |
@@ -122,7 +124,7 @@ Some permissions only take effect after NotchHub restarts. If a row stays untick
 - Press **⌃⌥Space** from any app. NotchHub comes to the front and opens on the Menu Bar page with search ready. Type to filter, use the arrow keys to move the highlight, and press Return to open the highlighted item. Turn the shortcut off in Settings → General.
 - Drag a file to the top edge of the screen, near the notch. The tray opens on the Apps page, so you can drop the file on the shelf.
 
-Clicking the closed notch also picks a page: the AI page if Claude Code is waiting for you, the Live page if something is playing, a timer is running or a device's battery is low, and otherwise the page you used last.
+Clicking the closed notch also picks a page: the AI page if Claude Code is waiting for you, the Calendar page if a meeting is about to start, the Live page if something is playing, a timer is running or a device's battery is low, and otherwise the page you used last.
 
 **To close it:**
 
@@ -246,32 +248,40 @@ Since macOS 15.4, only Apple's own processes may read Now Playing. NotchHub work
 
 Only pinned text and pinned file references are saved to disk. Everything else, including every image, stays in memory and is gone when NotchHub quits.
 
-#### Today
+#### Timer
 
-- **Next event:** your current event, or the next one once it's 15 minutes away, from every calendar in the Calendar app. It shows the title, the calendar's colour and when it starts. Click it to open it in Calendar. All-day, cancelled and declined events are skipped. Nothing appears until you click **Show Calendar** and allow access.
-- **Google Calendar:** sign in to Google once in System Settings → Internet Accounts (the **Add Google Calendar…** link on this card, or the Setup Checklist, opens it) and leave **Calendars** on. macOS keeps your Google calendars in sync from then on, so NotchHub always has them, with no sign-in of its own. NotchHub never sees your Google password or token. The link disappears once a Google account is connected. A Google Workspace account whose name doesn't mention Google still works; the link just stays visible.
-- **Join:** an event with a Zoom, Google Meet, Microsoft Teams or Webex link (in its URL, location or notes) gets a **Join** button. A minute before it starts, the closed notch offers it too (see [The closed notch](#the-closed-notch)).
-- **Timer:** click **5**, **15**, **25** or **50** to start a timer of that many minutes, or click **⋯** and type any length up to a day:
+Click **5 min**, **15 min**, **25 min** or **50 min** to start a timer, or click **Other length…** and type any length up to a day:
 
-  | You type | Length |
-  |---|---|
-  | `10` | 10 minutes |
-  | `7.5` | 7 minutes 30 seconds |
-  | `1:30` | 1 minute 30 seconds |
-  | `1:02:00` | 1 hour 2 minutes |
-  | `90s`, `45 sec` | seconds |
-  | `5m`, `5 min` | minutes |
-  | `2h`, `1.5h`, `1h 30m`, `1h 30m 15s` | hours, or a mix |
+| You type | Length |
+|---|---|
+| `10` | 10 minutes |
+| `7.5` | 7 minutes 30 seconds |
+| `1:30` | 1 minute 30 seconds |
+| `1:02:00` | 1 hour 2 minutes |
+| `90s`, `45 sec` | seconds |
+| `5m`, `5 min` | minutes |
+| `2h`, `1.5h`, `1h 30m`, `1h 30m 15s` | hours, or a mix |
 
-  Return starts it and Escape closes the field. An entry it can't read gets a red outline. The last length you typed is shown as a hint, and pressing Return in the empty field starts it again.
+Return starts it and Escape closes the field. An entry it can't read gets a red outline. The last length you typed is shown as a hint, and pressing Return in the empty field starts it again.
 
-  While a timer runs, the card shows the time left; **+** adds five minutes and **×** stops it. The closed notch shows the minutes left and a ring. When it ends, NotchHub plays a sound and posts a notification. A running timer carries on if NotchHub quits or the Mac restarts. If it ran out in the meantime, you get a notification saying when it ended.
+While a timer runs, the card shows the time left and when it ends; **+5 min** adds five minutes and **Stop** stops it. The closed notch shows the minutes left and a ring. When it ends, NotchHub plays a sound and posts a notification. A running timer carries on if NotchHub quits or the Mac restarts. If it ran out in the meantime, you get a notification saying when it ended.
 
 #### System
 
 - **CPU** and **Memory** with bars, and **network** download and upload speeds, updated every 1.5 seconds while the page is open.
 - **Battery** on a MacBook: charge, power draw in watts and time left.
 - **Devices:** the charge of connected Bluetooth devices, such as AirPods, headphones, and Apple's mice, keyboards and trackpads. The two lowest are shown. They're read every five minutes while the page is open, and every 15 minutes in the background for the low-battery warning on the closed notch.
+
+### Calendar page
+
+The Calendar page shows events from every calendar in macOS's Calendar app: iCloud, Google, Exchange, subscribed calendars and calendars on the Mac. Nothing appears until you click **Show Calendar** and allow access. Cancelled events and events you declined are left out.
+
+- **Next:** your current event, or the next one once it's 15 minutes away, with its title, the calendar's colour, when it starts ("In 12 min", "At 14:30", "Tomorrow 09:00", "Friday 09:00") and its time. **Show in Calendar** opens it in the Calendar app.
+- **Join:** an event with a Zoom, Google Meet, Microsoft Teams or Webex link (in its URL, location or notes) gets a **Join** button, here and on its agenda row. A minute before it starts, the closed notch offers it too (see [The closed notch](#the-closed-notch)).
+- **Next 7 days:** every event from now until the end of the sixth day after today, grouped under **Today**, **Tomorrow** and then the weekday. All-day events come first in their day. An event that's under way shows **Now** in green. Click a row to open it in Calendar. Scroll for later days.
+- **Google Calendar:** sign in to Google once in System Settings → Internet Accounts (the **Add Google Calendar…** link on this page, or the Setup Checklist, opens it) and leave **Calendars** on. macOS keeps your Google calendars in sync from then on, so NotchHub always has them, with no sign-in of its own. NotchHub never sees your Google password or token. The link disappears once a Google account is connected. A Google Workspace account whose name doesn't mention Google still works; the link just stays visible.
+
+The page reads the calendar again once a minute, and straight away when a calendar changes.
 
 ### Claude Code and Codex alerts
 
@@ -301,7 +311,7 @@ Codex runs only one `notify` command. If you already have one (Codex's Computer 
 |---|---|---|
 | **⌃⌥Space** | Anywhere | Opens the tray on the Menu Bar page with search ready, or closes it. |
 | **Esc** | Tray open | Closes the tray. From other apps too, once Accessibility is allowed. |
-| **1**–**4** | Tray open | Jumps to AI, Menu Bar, Apps or Live. Only after you click inside the tray or open it with ⌃⌥Space. |
+| **1**–**5** | Tray open | Jumps to AI, Menu Bar, Apps, Live or Calendar. Only after you click inside the tray or open it with ⌃⌥Space. |
 | **←** **→** | Tray open | Previous or next page. In the Menu Bar search they move the highlight instead. |
 | **↑** **↓**, **Return** | Menu Bar search | Move the highlight; open the highlighted item. |
 | **⌘,** | Tray open | Opens Settings. |
@@ -364,7 +374,7 @@ NotchHub asks for each permission only when you use the feature that needs it. E
 | Accessibility | Listing, opening and moving menu bar items; Esc from other apps. | The Menu Bar page asks for access; Esc works only inside the tray. |
 | Screen Recording | Pictures of menu bar items. | Tiles show app icons. |
 | Automation: Music, Spotify | The current track at launch, artwork and controls, when the system's Now Playing doesn't answer. | Now Playing relies on the system alone. |
-| Calendars (full access) | The next event, meeting links and the Join icon. | The Today card shows **Show Calendar**. |
+| Calendars (full access) | The next event, meeting links and the Join icon. | The Calendar page shows **Show Calendar**. |
 | Notifications | Limit warnings and timer endings. | No banners; the notch still shows everything. |
 | Keychain item `Claude Code-credentials` | Reading Claude Code's sign-in to ask for your real limits. Read through `/usr/bin/security`, which Claude Code already allows, so normally there's no prompt. | Rings use the estimate. If a prompt for `security` appears and you click **Deny**, NotchHub stops asking until you turn the setting off and on again. |
 
@@ -438,7 +448,7 @@ Then remove NotchHub's entries from the `hooks` section of `~/.claude/settings.j
 
 **Google Calendar events are missing.** Check System Settings → Internet Accounts → your Google account: **Calendars** must be on. In the Calendar app, make sure those calendars are ticked in the sidebar.
 
-**No calendar event.** Allow Calendar access, from the Setup Checklist or **Show Calendar** in the Today card. NotchHub shows only timed events in the next 24 hours that you haven't declined.
+**No calendar events.** Allow Calendar access, from the Setup Checklist or **Show Calendar** on the Calendar page. NotchHub shows the next seven days, without cancelled events or ones you declined. In the Calendar app, check that the calendar is ticked in the sidebar.
 
 **⌃⌥Space does nothing.** Check that the shortcut is on in Settings → General, and that no other app uses the same shortcut.
 
@@ -462,6 +472,7 @@ Sources/NotchHub/
   Modules/AppShelf/            pinned and running apps, pinned sites, the file shelf, the Apps page
   Modules/MediaSystem/         Now Playing, clipboard, calendar, timer, volume, system and device readings
   Modules/MediaSystem/Live/    the Live page, one file per card
+  Modules/MediaSystem/Calendar/ the Calendar page
   UI/                          the notch view and shared components
 Sources/NowPlayingBridge/      the Objective-C helper library loaded into /usr/bin/perl
 Tests/NotchHubTests/           Swift Testing tests and the snapshot renderer
@@ -499,7 +510,7 @@ scripts/test.sh --filter NotchTimer               # one suite
 NOTCHHUB_SNAPSHOT_DIR=/tmp/snaps scripts/test.sh --filter SnapshotRender
 ```
 
-The last command renders a PNG of each notch state (closed, alerts, playing, timer, volume, low battery, Join, each page, Settings, the Setup Checklist and the menu bar grid) into the folder you name, so you can check a layout change by eye. It only runs when `NOTCHHUB_SNAPSHOT_DIR` is set.
+The last command renders a PNG of each notch state (closed, alerts, playing, timer, volume, low battery, Join, each page, a sample week on the Calendar page, Settings, the Setup Checklist and the menu bar grid) into the folder you name, so you can check a layout change by eye. It only runs when `NOTCHHUB_SNAPSHOT_DIR` is set.
 
 ### Debug hooks
 

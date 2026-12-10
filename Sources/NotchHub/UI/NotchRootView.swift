@@ -48,7 +48,7 @@ struct NotchRootView: View {
                 .shadow(color: .black.opacity(expanded ? 0.55 : 0), radius: 24, y: 12)
         )
         .contentShape(shape)
-        .onTapGesture { if !expanded { model.expand(!agents.alerts.isEmpty ? .usage : media.isPlaying || timer.isRunning || lowBattery.showing != nil ? .live : nil) } }
+        .onTapGesture { if !expanded { model.expand(!agents.alerts.isEmpty ? .usage : calendar.joinable != nil ? .calendar : media.isPlaying || timer.isRunning || lowBattery.showing != nil ? .live : nil) } }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
             loadFileURLs(providers) { shelf.addFiles($0) }
             model.select(.apps, animated: false)
@@ -259,6 +259,7 @@ private struct ExpandedNotchView: View {
                 case .menuBar: MenuBarTabView(collapse: model.collapse, focusSearch: model.openedByKeyboard)
                 case .apps: AppsTabView()
                 case .live: LiveTabView()
+                case .calendar: CalendarTabView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

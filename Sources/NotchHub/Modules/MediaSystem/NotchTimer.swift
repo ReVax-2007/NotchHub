@@ -1,6 +1,6 @@
 import AppKit
 
-/// A countdown started from the Live tab. While it runs, the collapsed notch shows what's left;
+/// A countdown started from the Live page. While it runs, the collapsed notch shows what's left;
 /// at the end it plays a sound and posts a notification. A running timer is saved, so it carries
 /// on after NotchHub quits or the Mac restarts. One that ran out meanwhile gets a silent notification.
 @MainActor @Observable
