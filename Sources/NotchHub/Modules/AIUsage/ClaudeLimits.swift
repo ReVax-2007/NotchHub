@@ -34,13 +34,22 @@ enum ClaudeLimitsParser {
 /// Claude Code's own sign-in, from the keychain item it keeps ("Claude Code-credentials").
 /// NotchHub never refreshes the token: a refresh rotates Claude Code's sign-in and could log it
 /// out. An expired token just means falling back to the local estimate until Claude Code renews it.
+///
+/// The secret is read through `/usr/bin/security`, the tool Claude Code itself uses to write the
+/// item, so the item's access list already allows it. Reading it directly would put NotchHub's
+/// own build on that list, and macOS pins a build without an Apple team ID by its exact code
+/// hash: every rebuild would then ask for the keychain again. Only the installed app reads it at
+/// all; tests run outside an app bundle and never touch it.
 enum ClaudeCredentials {
     static let service = "Claude Code-credentials"
+    static let tool = "/usr/bin/security"
 
-    enum Failure: Error { case denied, unavailable }
+    enum Failure: Error, Equatable { case denied, unavailable }
 
-    /// Every stored copy, newest first. The first read shows macOS's keychain prompt.
+    /// Every stored copy, newest first.
     static func stored() -> Result<[Data], Failure> {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return .failure(.unavailable) }
+        // Attributes only: listing the copies needs no keychain access.
         let listQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
             kSecMatchLimit as String: kSecMatchLimitAll, kSecReturnAttributes as String: true,
@@ -57,21 +66,58 @@ enum ClaudeCredentials {
 
         var result: [Data] = []
         for account in accounts {
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                kSecAttrAccount as String: account, kSecMatchLimit as String: kSecMatchLimitOne,
-                kSecReturnData as String: true,
-            ]
-            var data: CFTypeRef?
-            let status = SecItemCopyMatching(query as CFDictionary, &data)
-            if status != errSecSuccess { ClaudeLimitsClient.log.notice("keychain read failed: \(status, privacy: .public)") }
-            switch status {
-            case errSecSuccess: if let data = data as? Data { result.append(data) }
-            case errSecUserCanceled, errSecAuthFailed: return .failure(.denied)
-            default: continue  // e.g. right after wake, when macOS can't show the prompt yet
+            switch read(account: account) {
+            case .success(let data): result.append(data)
+            case .failure(.denied): return .failure(.denied)
+            case .failure(.unavailable): continue  // e.g. right after wake, when the keychain is still locked
             }
         }
         return result.isEmpty ? .failure(.unavailable) : .success(result)
+    }
+
+    /// One copy's secret, through `security find-generic-password -w`. Nothing it prints is logged.
+    private static func read(account: String) -> Result<Data, Failure> {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = ["find-generic-password", "-s", service, "-a", account, "-w"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch {
+            ClaudeLimitsClient.log.notice("keychain tool didn't start")
+            return .failure(.unavailable)
+        }
+        let printed = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            ClaudeLimitsClient.log.notice("keychain read failed: \(process.terminationStatus, privacy: .public)")
+            return .failure(failure(forExitStatus: process.terminationStatus))
+        }
+        return secret(fromToolOutput: printed).map(Result.success) ?? .failure(.unavailable)
+    }
+
+    /// `security` exits with the low byte of the keychain error: 128 is errSecUserCanceled
+    /// (-128) and 51 is errSecAuthFailed (-25293), both a refusal. Anything else may pass.
+    static func failure(forExitStatus status: Int32) -> Failure {
+        status == 128 || status == 51 ? .denied : .unavailable
+    }
+
+    /// `-w` prints the secret followed by a newline, or as hex when it isn't plain text.
+    static func secret(fromToolOutput output: Data) -> Data? {
+        var text = String(decoding: output, as: UTF8.self)
+        if text.hasSuffix("\n") { text.removeLast() }
+        guard !text.isEmpty else { return nil }
+        if text.first == "{" { return Data(text.utf8) }
+        guard text.count.isMultiple(of: 2), text.allSatisfy(\.isHexDigit) else { return Data(text.utf8) }
+        var bytes = Data(capacity: text.count / 2)
+        var index = text.startIndex
+        while index < text.endIndex {
+            let next = text.index(index, offsetBy: 2)
+            guard let byte = UInt8(text[index..<next], radix: 16) else { return nil }
+            bytes.append(byte)
+            index = next
+        }
+        return bytes
     }
 
     /// The access token of the copy that expires last, if it's still valid for another minute.
@@ -237,7 +283,7 @@ final class ClaudeLimitsStatus {
         case .notChecked: "Not checked yet."
         case .off: "Off. The rings show an estimate from your transcripts."
         case .checked(let date): "Checked at \(date.formatted(date: .omitted, time: .shortened))."
-        case .waitingForKeychain: "Waiting for keychain access: choose Always Allow in macOS's prompt."
+        case .waitingForKeychain: "Waiting for keychain access: if macOS shows a prompt for \"security\", choose Always Allow."
         case .keychainDenied: "Keychain access was declined. Turn this off and on to be asked again."
         case .signedOut: "Claude Code isn't signed in, or its sign-in has expired. Using Claude Code renews it."
         case .noLimits: "Anthropic lists no limits for this plan, so the rings show an estimate."

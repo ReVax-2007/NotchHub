@@ -81,11 +81,11 @@ To update later, pull and run `scripts/bundle.sh` again, then quit and reopen No
 3. **NotchHub Local Signing:** a self-signed certificate that `scripts/make-local-cert.sh` creates in your login keychain, good on this Mac only. macOS asks for your password once while it's trusted for code signing.
 4. **Otherwise ad-hoc**, with the signature's requirement pinned to the bundle identifier (`dev.notchhub.NotchHub`).
 
-Privacy permissions survive rebuilds with any of the four. The difference is the keychain: for apps without an Apple team ID (3 and 4), macOS tracks keychain access by the exact build, so after each rebuild it asks again before NotchHub can read Claude Code's sign-in. Only an Apple-issued certificate (1 or 2) stops that. A build that you don't rebuild asks once, not at every launch.
+Privacy permissions survive rebuilds with any of the four. Rebuilds don't cause keychain prompts either: NotchHub reads Claude Code's sign-in through `/usr/bin/security`, which Claude Code itself uses and has already allowed, so the program asking is always the same Apple tool.
 
 The tradeoff of ad-hoc signing: any app signed as `dev.notchhub.NotchHub` on this Mac would match the permissions you granted. A certificate removes that, which is why the local certificate is recommended.
 
-Changing how NotchHub is signed (for example, creating the local certificate after using ad-hoc builds) makes macOS ask once more for each permission and for keychain access. To remove the local certificate: `security delete-identity -c "NotchHub Local Signing"`.
+Changing how NotchHub is signed (for example, creating the local certificate after using ad-hoc builds) makes macOS ask once more for each permission. To remove the local certificate: `security delete-identity -c "NotchHub Local Signing"`.
 
 ## First launch
 
@@ -105,7 +105,7 @@ The first time NotchHub opens, the **Setup Checklist** window appears. Each row 
 | **Calendar** | Your next event and its meeting link on the Live page, and the Join icon on the closed notch. | Shows macOS's calendar prompt, or opens Privacy & Security → Calendars if you declined before. |
 | **Claude Code alerts** | A bell in the notch when Claude Code needs you, and a check when it finishes. | Installs NotchHub's hooks in `~/.claude/settings.json` (see [Claude Code alerts](#claude-code-alerts)). |
 | **Open at login** | Starting NotchHub when you log in. | Registers NotchHub as a login item. |
-| **Claude plan limits** | Your real Claude session and weekly limits. | Shows whether the last check worked. The first check makes macOS ask for keychain access: click **Always Allow**. |
+| **Claude plan limits** | Your real Claude session and weekly limits. | Shows whether the last check worked. There's no keychain prompt (see [Where the numbers come from](#where-the-numbers-come-from)). |
 
 Some permissions only take effect after NotchHub restarts. If a row stays unticked after you allow it, quit NotchHub from the tray's **⋯** menu and open it again.
 
@@ -168,7 +168,7 @@ The **↻** button in the top right refreshes every tool now. NotchHub also refr
 
 #### Where the numbers come from
 
-- **Claude Code, real limits** (on by default): NotchHub reads Claude Code's sign-in from the `Claude Code-credentials` keychain item and calls `GET https://api.anthropic.com/api/oauth/usage`, at most every five minutes. The answer contains the 5-hour session window, the weekly window and any per-model weekly windows. macOS asks once for keychain access. NotchHub never refreshes the sign-in: if it has expired, the rings use the estimate below until Claude Code renews it. Settings → Claude Code shows when the last check ran, or why it failed (waiting for keychain access, signed out, offline, rate limited). Turn the toggle off there to keep everything local.
+- **Claude Code, real limits** (on by default): NotchHub reads Claude Code's sign-in from the `Claude Code-credentials` keychain item and calls `GET https://api.anthropic.com/api/oauth/usage`, at most every five minutes. The answer contains the 5-hour session window, the weekly window and any per-model weekly windows. NotchHub reads the item through `/usr/bin/security`, the tool Claude Code uses to write it, so the item already allows it and macOS shows no prompt, even after NotchHub is rebuilt or updated. NotchHub never refreshes the sign-in: if it has expired, the rings use the estimate below until Claude Code renews it. Settings → Claude Code shows when the last check ran, or why it failed (waiting for keychain access, signed out, offline, rate limited). Turn the toggle off there to keep everything local.
 - **Claude Code, estimate:** used when real limits are off or unavailable. NotchHub reads the last 14 days of `~/.claude/projects/**/*.jsonl`, only the lines added since its last read, and counts input, output and cache-write tokens in 5-hour sessions and 7-day windows. Anthropic doesn't publish limits in tokens, so the session ring compares against your busiest recent session, unless you enter your own budgets in Settings → Claude Code.
 - **Codex CLI:** the newest `rate_limits` snapshot in `~/.codex/sessions` and `~/.codex/archived_sessions`. These are the server's own percentages and reset times.
 - **Antigravity:** its language server's `GetUserStatus` endpoint on `127.0.0.1`. NotchHub reads the port and CSRF token from the running process. This endpoint is undocumented and may change.
@@ -364,7 +364,7 @@ NotchHub asks for each permission only when you use the feature that needs it. E
 | Automation: Music, Spotify | The current track at launch, artwork and controls, when the system's Now Playing doesn't answer. | Now Playing relies on the system alone. |
 | Calendars (full access) | The next event, meeting links and the Join icon. | The Today card shows **Show Calendar**. |
 | Notifications | Limit warnings and timer endings. | No banners; the notch still shows everything. |
-| Keychain item `Claude Code-credentials` | Reading Claude Code's sign-in to ask for your real limits. | Rings use the estimate. If you click **Deny**, NotchHub stops asking until you turn the setting off and on again. |
+| Keychain item `Claude Code-credentials` | Reading Claude Code's sign-in to ask for your real limits. Read through `/usr/bin/security`, which Claude Code already allows, so normally there's no prompt. | Rings use the estimate. If a prompt for `security` appears and you click **Deny**, NotchHub stops asking until you turn the setting off and on again. |
 
 ## Privacy and network use
 
@@ -376,7 +376,7 @@ NotchHub makes only these network requests:
 
 Everything else stays on your Mac: transcripts, usage history, calendar events, clipboard contents, shelf files and agent alerts. Antigravity's endpoint is on `127.0.0.1`, which is your own Mac.
 
-NotchHub never refreshes, copies or stores Claude Code's sign-in token. It reads it from the keychain for each limits request.
+NotchHub never refreshes, copies or stores Claude Code's sign-in token. It reads it from the keychain when it needs one, keeps it in memory only, and reads it again once it expires.
 
 ## Files NotchHub writes
 
@@ -404,7 +404,7 @@ Settings → General → **Uninstall NotchHub…**, then confirm. It:
 5. resets its privacy permissions (`tccutil reset All dev.notchhub.NotchHub`);
 6. moves the app to the Trash and quits. Hidden menu bar items come back.
 
-The keychain's "Always Allow" entry for NotchHub on `Claude Code-credentials` stays. Remove it in Keychain Access if you want to.
+Builds from before 10 December 2026 read the keychain item directly, so its access list may still name NotchHub. That entry stays after uninstalling: remove it in Keychain Access (the item's **Access Control** tab) if you want to.
 
 ### By hand
 
@@ -428,7 +428,7 @@ Then remove NotchHub's entries from the `hooks` section of `~/.claude/settings.j
 
 **Tiles show app icons instead of pictures.** Allow Screen Recording, then restart NotchHub.
 
-**macOS asks for keychain access after every rebuild.** That's expected for local and ad-hoc builds (see [Signing](#signing-and-why-make-local-certsh-helps)). Click **Always Allow**. Only an Apple Developer certificate stops it.
+**macOS keeps asking for keychain access.** Builds from 10 December 2026 on read Claude Code's sign-in through `/usr/bin/security` and shouldn't ask at all. If a prompt names **security**, Claude Code's item doesn't allow that tool yet: click **Always Allow** once. A prompt naming **NotchHub** means an older build is running: update it. A prompt naming **swiftpm-testing-helper** came from running the tests with older code, which no longer reads the keychain.
 
 **The AI page shows estimates instead of real limits.** Settings → Claude Code → Status says why. Common causes: keychain access was denied (turn the setting off and on to be asked again), Claude Code is signed out, or its sign-in has expired (run Claude Code once to renew it).
 
@@ -560,7 +560,6 @@ Subtract the first CPU time from the second and divide by 180 seconds: that's th
 - **No brightness indicator.** macOS has no public way to read brightness changes.
 - **Antigravity's numbers** come from an undocumented local endpoint that may change.
 - **Claude's estimate is approximate.** Anthropic doesn't publish limits in tokens, so the estimate compares against your own history or your own budgets.
-- **Keychain prompts after rebuilds** for local and ad-hoc builds, until NotchHub is signed with an Apple Developer certificate.
 - **Not yet available:** a Focus mode indicator and weather. Both need an Apple Developer certificate. `docs/IMPROVEMENTS.md` lists what's planned.
 
 ## License

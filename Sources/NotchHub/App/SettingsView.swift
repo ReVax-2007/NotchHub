@@ -128,7 +128,7 @@ private struct ClaudeSettings: View {
                         .multilineTextAlignment(.trailing)
                 }
             } footer: {
-                Text("NotchHub uses Claude Code's sign-in from your keychain to ask api.anthropic.com for your plan's real session and weekly limits, at most every five minutes. It never refreshes the sign-in. macOS asks once for keychain access.")
+                Text("NotchHub uses Claude Code's sign-in from your keychain to ask api.anthropic.com for your plan's real session and weekly limits, at most every five minutes. It never refreshes the sign-in. It reads it through macOS's own security tool, which Claude Code already allows, so there's no keychain prompt.")
                     .foregroundStyle(.secondary)
             }
             Section {

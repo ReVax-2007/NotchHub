@@ -33,3 +33,25 @@ struct ClaudeLimitsTests {
         #expect(ClaudeCredentials.token(from: [cred(999_000)], now: now) == nil)
     }
 }
+
+/// Reading Claude Code's sign-in through `/usr/bin/security`, with stand-in data only.
+struct ClaudeCredentialToolTests {
+    @Test func decodesWhatTheToolPrints() {
+        let json = #"{"claudeAiOauth":{"accessToken":"test","expiresAt":1}}"#
+        #expect(ClaudeCredentials.secret(fromToolOutput: Data((json + "\n").utf8)) == Data(json.utf8))
+        // Non-text secrets come out as hex.
+        #expect(ClaudeCredentials.secret(fromToolOutput: Data("7b2261223a317d\n".utf8)) == Data(#"{"a":1}"#.utf8))
+        #expect(ClaudeCredentials.secret(fromToolOutput: Data("\n".utf8)) == nil)
+        #expect(ClaudeCredentials.secret(fromToolOutput: Data()) == nil)
+    }
+
+    @Test func refusalsAreTold() {
+        #expect(ClaudeCredentials.failure(forExitStatus: 128) == .denied)
+        #expect(ClaudeCredentials.failure(forExitStatus: 51) == .denied)
+        #expect(ClaudeCredentials.failure(forExitStatus: 44) == .unavailable)  // not found
+    }
+
+    @Test func testsNeverReadTheRealKeychain() {
+        #expect(ClaudeCredentials.stored() == .failure(.unavailable))
+    }
+}
