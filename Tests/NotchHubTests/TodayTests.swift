@@ -205,3 +205,14 @@ struct LowBatteryTests {
         #expect(watch.showing?.name == "Keyboard")  // still showing, not re-shown
     }
 }
+
+struct GoogleCalendarTests {
+    @Test func recognisesGoogleSources() {
+        #expect(CalendarService.isGoogle(sourceTitle: "Google"))
+        #expect(CalendarService.isGoogle(sourceTitle: "someone@gmail.com"))
+        #expect(CalendarService.isGoogle(sourceTitle: "Someone@GoogleMail.com"))
+        #expect(!CalendarService.isGoogle(sourceTitle: "iCloud"))
+        #expect(!CalendarService.isGoogle(sourceTitle: "On My Mac"))
+        #expect(!CalendarService.isGoogle(sourceTitle: "Exchange"))
+    }
+}

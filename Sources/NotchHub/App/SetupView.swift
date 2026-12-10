@@ -122,6 +122,10 @@ struct SetupItem: Identifiable {
                               PrivacyPane.open("Privacy_Calendars")
                           }
                       }),
+            SetupItem(id: "google", title: "Google Calendar",
+                      detail: "Sign in to Google once in System Settings → Internet Accounts, with Calendars on. macOS keeps your Google calendars in sync, and they appear here with Join for Meet. NotchHub never sees your Google password.",
+                      doneDetail: "Connected.", isDone: CalendarService.googleConnected,
+                      action: Action(label: "Add Google Account…") { CalendarService.openInternetAccounts() }),
             SetupItem(id: "hooks", title: "Claude Code alerts",
                       detail: "A bell in the notch when Claude Code needs you, a check when it finishes. Adds hooks to ~/.claude/settings.json.",
                       doneDetail: "Installed.", isDone: AgentHookInstaller.isInstalled,

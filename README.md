@@ -103,6 +103,7 @@ The first time NotchHub opens, the **Setup Checklist** window appears. Each row 
 | **Screen Recording** | Real pictures of menu bar items in the grid. Without it, tiles show the app's icon. | Asks macOS, then opens Privacy & Security → Screen & System Audio Recording. |
 | **Music and Spotify** | Reading the current track from these two apps, and sending play, pause and skip, when the system's Now Playing doesn't answer. | Asks for Automation access. If neither app has run yet, macOS asks the first time one plays. |
 | **Calendar** | Your next event and its meeting link on the Live page, and the Join icon on the closed notch. | Shows macOS's calendar prompt, or opens Privacy & Security → Calendars if you declined before. |
+| **Google Calendar** | Your Google calendars, with Join for Google Meet. | Opens System Settings → Internet Accounts. Sign in to Google there, with Calendars on. Shows **Connected** once your Google calendars are on the Mac. |
 | **Claude Code alerts** | A bell in the notch when Claude Code needs you, and a check when it finishes. | Installs NotchHub's hooks in `~/.claude/settings.json` (see [Claude Code alerts](#claude-code-alerts)). |
 | **Open at login** | Starting NotchHub when you log in. | Registers NotchHub as a login item. |
 | **Claude plan limits** | Your real Claude session and weekly limits. | Shows whether the last check worked. There's no keychain prompt (see [Where the numbers come from](#where-the-numbers-come-from)). |
@@ -248,6 +249,7 @@ Only pinned text and pinned file references are saved to disk. Everything else, 
 #### Today
 
 - **Next event:** your current event, or the next one once it's 15 minutes away, from every calendar in the Calendar app. It shows the title, the calendar's colour and when it starts. Click it to open it in Calendar. All-day, cancelled and declined events are skipped. Nothing appears until you click **Show Calendar** and allow access.
+- **Google Calendar:** sign in to Google once in System Settings → Internet Accounts (the **Add Google Calendar…** link on this card, or the Setup Checklist, opens it) and leave **Calendars** on. macOS keeps your Google calendars in sync from then on, so NotchHub always has them, with no sign-in of its own. NotchHub never sees your Google password or token. The link disappears once a Google account is connected. A Google Workspace account whose name doesn't mention Google still works; the link just stays visible.
 - **Join:** an event with a Zoom, Google Meet, Microsoft Teams or Webex link (in its URL, location or notes) gets a **Join** button. A minute before it starts, the closed notch offers it too (see [The closed notch](#the-closed-notch)).
 - **Timer:** click **5**, **15**, **25** or **50** to start a timer of that many minutes, or click **⋯** and type any length up to a day:
 
@@ -433,6 +435,8 @@ Then remove NotchHub's entries from the `hooks` section of `~/.claude/settings.j
 **The AI page shows estimates instead of real limits.** Settings → Claude Code → Status says why. Common causes: keychain access was denied (turn the setting off and on to be asked again), Claude Code is signed out, or its sign-in has expired (run Claude Code once to renew it).
 
 **Now Playing stays empty.** Make sure something is playing in an app that shows in Control Center's Now Playing. If it's Music or Spotify and still nothing shows, allow Music and Spotify in the Setup Checklist, so the fallback works.
+
+**Google Calendar events are missing.** Check System Settings → Internet Accounts → your Google account: **Calendars** must be on. In the Calendar app, make sure those calendars are ticked in the sidebar.
 
 **No calendar event.** Allow Calendar access, from the Setup Checklist or **Show Calendar** in the Today card. NotchHub shows only timed events in the next 24 hours that you haven't declined.
 

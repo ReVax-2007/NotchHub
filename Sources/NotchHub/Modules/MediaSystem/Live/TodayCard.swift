@@ -29,6 +29,18 @@ struct TodayCard: View {
                     .controlSize(.small)
             }
         case .allowed:
+            VStack(alignment: .leading, spacing: 6) {
+                upcoming
+                if !calendar.hasGoogle {
+                    Button("Add Google Calendar…") { CalendarService.openInternetAccounts() }
+                        .buttonStyle(.link).font(.system(size: 10))
+                        .help("Sign in to Google in System Settings → Internet Accounts")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var upcoming: some View {
             if let next = calendar.next {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     HStack(alignment: .top, spacing: 7) {
@@ -56,7 +68,6 @@ struct TodayCard: View {
             } else {
                 EmptyStateLabel(symbol: "calendar", text: "Nothing in the next 24 hours")
             }
-        }
     }
 
     @ViewBuilder private var timerRow: some View {

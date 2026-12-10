@@ -72,6 +72,8 @@ final class CalendarService {
     private(set) var next: UpcomingEvent?
     /// A meeting about to start, for the closed notch's Join button.
     private(set) var joinable: UpcomingEvent?
+    /// Whether a Google account's calendars are on this Mac.
+    private(set) var hasGoogle = false
 
     @ObservationIgnored private var events: [UpcomingEvent] = []
     @ObservationIgnored private var queriedAt: Date?
@@ -88,6 +90,25 @@ final class CalendarService {
         case .notDetermined: .notAsked
         default: .denied
         }
+    }
+
+    /// Google Calendar comes in through macOS: sign in to Google once in Internet Accounts and
+    /// Calendar keeps its calendars in sync, so EventKit (and NotchHub) always has them. NotchHub
+    /// never sees the Google password or token.
+    static func openInternetAccounts() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// A Google account's calendar source is named after the account ("Google", or its address).
+    nonisolated static func isGoogle(sourceTitle: String) -> Bool {
+        let title = sourceTitle.lowercased()
+        return title.contains("google") || title.hasSuffix("@gmail.com") || title.hasSuffix("@googlemail.com")
+    }
+
+    static var googleConnected: Bool {
+        currentAccess == .allowed && EKEventStore().sources.contains { isGoogle(sourceTitle: $0.title) }
     }
 
     func requestAccess() {
@@ -135,6 +156,7 @@ final class CalendarService {
         queriedAt = now
         access = Self.currentAccess
         guard access == .allowed else { return apply([], now: now) }
+        hasGoogle = store.sources.contains { Self.isGoogle(sourceTitle: $0.title) }
         let predicate = store.predicateForEvents(withStart: now.addingTimeInterval(-12 * 3600),
                                                  end: now.addingTimeInterval(24 * 3600), calendars: nil)
         let found = store.events(matching: predicate)
