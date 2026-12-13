@@ -58,7 +58,7 @@ extension MenuBarManager {
             .filter { !agent || $0.bundleIdentifier != Self.menuBarAgentBundle }.map(\.processIdentifier))
         var scanned = await Task.detached { Self.scanAccessibility(pids: pids) }.value
         let overflowMinX = agent ? Self.overflowButton().flatMap { Self.frame(of: $0) }?.minX : nil
-        divider.length = dividerLength
+        if agent { divider.length = dividerLength }
         if refold { Self.setOverflow(expanded: false) }
         // MenuBarAgent parks items it doesn't draw below the menu bar.
         if agent { scanned = scanned.filter { $0.frame.minY < Self.menuBarHeight } }

@@ -327,12 +327,14 @@ extension MenuBarManager {
     }
 
     static func open(_ element: AXUIElement) {
-        // An app showing its menu often doesn't reply until the menu closes: "cannot complete"
-        // means the press arrived, and clicking again would close the menu. The short timeout
-        // keeps NotchHub from waiting on that reply.
-        AXUIElementSetMessagingTimeout(element, 0.3)
+        // macOS 27: an app showing its menu often doesn't reply until the menu closes, so
+        // "cannot complete" means the press arrived, and clicking again would close the menu. The
+        // short timeout keeps NotchHub from waiting on that reply. Earlier versions keep the
+        // default timeout and the click fallback.
+        let agent = usesMenuBarAgent
+        if agent { AXUIElementSetMessagingTimeout(element, 0.3) }
         let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
-        guard result != .success, result != .cannotComplete,
+        guard result != .success, !(agent && result == .cannotComplete),
               let frame = frame(of: element), frame.minX >= 0 else { return }  // off-screen: a real click would hit something else
         let restore = CGEvent(source: nil)?.location
         click(at: CGPoint(x: frame.midX, y: frame.midY))

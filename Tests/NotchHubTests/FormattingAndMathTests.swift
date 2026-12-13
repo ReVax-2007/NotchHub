@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -90,6 +91,16 @@ struct MenuBarLayoutTests {
         // Nothing drawn there: just after the divider.
         #expect(MenuBarLayout.overflowDropPoint(for: .menuBar, divider: divider, arrowMaxX: 929, others: []).x == divider.maxX - 3)
         #expect(MenuBarLayout.overflowWallLength(screenWidth: 1512) == 453)
+    }
+
+    /// CI runs on macOS 26, where the window-based path must stay as it was: a 10,000pt divider
+    /// and the always-hidden section.
+    @MainActor @Test func osGatingMatchesTheRunningMacOS() {
+        let is27 = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+        #expect(MenuBarManager.usesMenuBarAgent == is27)
+        #expect(MenuBarManager.supportsAlwaysHidden == !is27)
+        if !is27 { #expect(MenuBarManager.hidingLength == 10_000) }
+        else if NSScreen.screens.first != nil { #expect(MenuBarManager.hidingLength < 750) }
     }
 
     /// macOS 26 hosts every status item in Control Center, so the owner pid says nothing about
