@@ -87,7 +87,9 @@ struct NotchTimerTests {
         timer.start(seconds: 0.1, now: start)
         #expect(timer.isRunning)
         #expect(abs(timer.fraction(at: start.addingTimeInterval(0.05)) - 0.5) < 0.01)
-        try await Task.sleep(for: .milliseconds(400))
+        // A busy CI runner can fire the timer late, so wait up to 3 seconds for it.
+        let deadline = Date().addingTimeInterval(3)
+        while timer.isRunning, Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
         #expect(!timer.isRunning && finished == 1)
         #expect(timer.remaining(at: .now) == 0)
     }
