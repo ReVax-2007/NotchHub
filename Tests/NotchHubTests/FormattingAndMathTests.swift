@@ -57,6 +57,41 @@ struct MenuBarLayoutTests {
         #expect(MenuBarLayout.placement(minX: -10020, maxX: -10000, dividerMinX: nil, notch: nil) == .hidden)
     }
 
+    /// macOS 27, positions read with the overflow arrow expanded (measured on a 1512pt screen).
+    @Test func placementOnMacOS27FollowsArrowAndDivider() {
+        let notch: ClosedRange<CGFloat> = 656...856
+        func place(_ minX: CGFloat, _ width: CGFloat, divider: CGFloat?) -> MenuBarPlacement {
+            MenuBarLayout.placement(minX: minX, maxX: minX + width, dividerMinX: divider, notch: notch, overflowMinX: 911)
+        }
+        // Right of the arrow and the divider: drawn once the arrow collapses.
+        #expect(place(1035, 38, divider: 973) == .visible)
+        // Right of the arrow but left of the divider: the stretched divider folds it away.
+        #expect(place(943, 24, divider: 973) == .hidden)
+        // Its frame overlaps the divider by its padding; its centre is what counts.
+        #expect(place(895, 79, divider: 973) == .hidden)
+        // Folded behind the arrow (drawn left of the notch while expanded), whatever the divider says.
+        #expect(place(612, 24, divider: 580) == .hidden)
+        #expect(place(612, 24, divider: nil) == .hidden)
+    }
+
+    @Test func dropPointsOnMacOS27() {
+        let divider = CGRect(x: 973, y: 4, width: 26, height: 24)
+        let shown = [CGRect(x: 943, y: 4, width: 24, height: 24),   // right of the arrow, left of the divider
+                     CGRect(x: 1035, y: 4, width: 38, height: 24),
+                     CGRect(x: 1079, y: 4, width: 76, height: 24)]
+        // Tucking: onto the divider's left quarter, so the item lands before it.
+        #expect(MenuBarLayout.overflowDropPoint(for: .notch, divider: divider, arrowMaxX: 929, others: shown).x < divider.midX)
+        // Even when the divider is reported stretched.
+        let wide = CGRect(x: 588, y: 4, width: 5002, height: 24)
+        #expect(MenuBarLayout.overflowDropPoint(for: .notch, divider: wide, arrowMaxX: 929, others: shown).x == 598)
+        // Keeping: after the leftmost item right of both the arrow and the divider.
+        let keep = MenuBarLayout.overflowDropPoint(for: .menuBar, divider: divider, arrowMaxX: 929, others: shown)
+        #expect(keep.x > 1035 + 19 && keep.x < 1073)
+        // Nothing drawn there: just after the divider.
+        #expect(MenuBarLayout.overflowDropPoint(for: .menuBar, divider: divider, arrowMaxX: 929, others: []).x == divider.maxX - 3)
+        #expect(MenuBarLayout.overflowWallLength(screenWidth: 1512) == 453)
+    }
+
     /// macOS 26 hosts every status item in Control Center, so the owner pid says nothing about
     /// which app an item belongs to; position does.
     @Test func matchesWindowByPositionRegardlessOfOwner() {

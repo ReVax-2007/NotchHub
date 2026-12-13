@@ -223,6 +223,16 @@ Hover over a tile to see its full name. Items marked "behind the camera notch" a
 
 Some system items, such as Control Center and the clock, can't be moved: their menu says "macOS keeps this item in the menu bar".
 
+#### On macOS 27
+
+macOS 27 draws the whole menu bar itself and folds items that don't fit behind its own arrow, next to the notch. NotchHub works with that:
+
+- **Hiding** folds the "In the notch" items behind macOS's arrow. While hiding, the `│` divider stretches to about a third of the screen: too wide to fit right of the notch, so it and everything left of it fold away. **Showing** expands the arrow, so the items appear left of the notch. Clicking macOS's arrow yourself does the same.
+- **Clicking a tile** expands the arrow, opens the item's menu, and folds the arrow again when the menu closes.
+- **Moving** items is a real ⌘-drag: the pointer moves for a moment, so keep the mouse still.
+- **Listing** items briefly expands the arrow, because macOS hides folded items from other apps until then.
+- **Not available:** the Always Hidden group (macOS shows every folded item when the arrow is expanded) and real pictures of items (macOS 27 gives them no windows to capture, so tiles show app icons).
+
 If the page can't list items, it says why. Most often it shows **Grant Accessibility Access**: click it and turn NotchHub on in System Settings.
 
 ### Apps page
@@ -535,6 +545,8 @@ Debug builds (`CONFIG=debug scripts/bundle.sh`) listen for the `dev.notchhub.deb
 | `"x\|setup"`, `"x\|settings"` | Opens the Setup Checklist or Settings. |
 | `"x\|divider"`, `"x\|show"`, `"x\|hide"` | Clicks the `│` divider, or shows or hides the hidden items. |
 | `"x\|dump"`, `"x\|state"` | Writes every menu bar item, or the tray's state, to the system log (subsystem `dev.notchhub.NotchHub`, category `debug`). |
+| `"x\|tuckall"` | Runs Tuck *N* into notch. |
+| `"x\|ax\|<path>"`, `"x\|axpress\|<pid>\|<index>"` | Writes what Accessibility exposes about the menu bar (every app's status items and MenuBarAgent's children) to a file, or presses one of an app's items. For working out how a new macOS hosts status items. |
 
 Post it from any small Swift or Objective-C script with `DistributedNotificationCenter`. Read the output with `log show --last 1m --predicate 'subsystem == "dev.notchhub.NotchHub"'`.
 
@@ -580,6 +592,7 @@ Subtract the first CPU time from the second and divide by 180 seconds: that's th
 ## Known limits
 
 - **One menu bar manager at a time.** Ice, Hidden Bar and Bartender must be quit.
+- **macOS 27's menu bar is undocumented.** NotchHub's support for it is based on how macOS 27.2 behaves and could change with an update.
 - **Now Playing depends on a workaround.** It uses a helper inside `/usr/bin/perl`, because macOS 15.4 and later restrict Now Playing to Apple's processes. A future macOS could close this; NotchHub would then fall back to Music and Spotify only.
 - **The waveform isn't the audio.** It shows that something plays, not the sound itself.
 - **No brightness indicator.** macOS has no public way to read brightness changes.

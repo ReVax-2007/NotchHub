@@ -127,8 +127,11 @@ final class MenuBarManager {
     }
 
     func applyHiding() {
-        divider.length = isHidingSection ? 10_000 : NSStatusItem.variableLength
-        alwaysHiddenDivider.length = 10_000
+        divider.length = isHidingSection ? Self.hidingLength : NSStatusItem.variableLength
+        alwaysHiddenDivider.length = Self.hidingLength
+        // macOS 27 folds hidden items behind its own overflow arrow, and shows them all while
+        // the arrow is expanded: it stays collapsed while hiding.
+        if Self.usesMenuBarAgent { Self.setOverflow(expanded: !isHidingSection) }
     }
 
     func requestAccessibility() {

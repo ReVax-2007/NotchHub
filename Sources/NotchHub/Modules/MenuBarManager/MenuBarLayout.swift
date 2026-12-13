@@ -49,9 +49,18 @@ enum MenuBarLayouts {
 enum MenuBarLayout {
     /// Items left of NotchHub's divider are the hidden section; items under the notch are
     /// covered by hardware. X coordinates are the same in AppKit and Quartz space.
+    /// `overflowMinX` is macOS 27's overflow arrow, read while it's expanded (with the divider at
+    /// its natural width): an item is drawn once the arrow collapses only if it's right of the
+    /// arrow, and right of the divider, whose stretch then folds everything left of it.
     static func placement(minX: CGFloat, maxX: CGFloat, dividerMinX: CGFloat?,
-                          notch: ClosedRange<CGFloat>?, alwaysHiddenMinX: CGFloat? = nil) -> MenuBarPlacement {
+                          notch: ClosedRange<CGFloat>?, alwaysHiddenMinX: CGFloat? = nil,
+                          overflowMinX: CGFloat? = nil) -> MenuBarPlacement {
         if let alwaysHiddenMinX, maxX <= alwaysHiddenMinX { return .alwaysHidden }
+        if let overflowMinX {
+            // Frames overlap the divider by a few points of padding, so compare centres.
+            if let dividerMinX, (minX + maxX) / 2 < dividerMinX { return .hidden }
+            return minX >= overflowMinX ? .visible : .hidden
+        }
         if maxX <= 0 { return .hidden }  // pushed off the left edge of the display
         if let dividerMinX, maxX <= dividerMinX { return .hidden }
         if let notch, maxX > notch.lowerBound, minX < notch.upperBound { return .behindNotch }

@@ -101,6 +101,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let parts = (note.object as? String)?.split(separator: "|"), parts.count >= 2 else { return }
             MainActor.assumeIsolated {
                 guard let manager = self?.services.menuBar else { return }
+                if parts[1] == "axpress", parts.count == 4, let pid = pid_t(parts[2]), let i = Int(parts[3]) { DebugAXDump.press(pid: pid, index: i); return }
+                if parts[1] == "tuckall" { Task { await manager.tuckAllIntoNotch() }; return }
+                if parts[1] == "ax" { DebugAXDump.run(to: parts.count == 3 ? String(parts[2]) : "/tmp/notchhub-ax.txt"); return }
                 if parts[1] == "open" { self?.controllers.first?.expand(tab: .menuBar); return }
                 if parts[1] == "hotkey" {
                     for down in [true, false] {

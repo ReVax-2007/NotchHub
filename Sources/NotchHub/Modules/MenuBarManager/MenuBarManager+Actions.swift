@@ -16,23 +16,28 @@ extension MenuBarManager {
     ///
     /// Some Macs don't honour the preferred position, so the divider stays put and nothing hides.
     /// Whatever is still in the menu bar afterwards is then moved one item at a time, the way
-    /// "Tuck into Notch" moves a single item.
+    /// "Tuck into Notch" moves a single item. macOS 27 ignores the preferred position altogether,
+    /// so there every item is moved that way.
     func tuckAllIntoNotch() async {
         guard !isBusy, !isPressing else { return }
         lastError = nil
         isBusy = true
-        NSStatusBar.system.removeStatusItem(divider)
-        UserDefaults.standard.set(1.0, forKey: "NSStatusItem Preferred Position \(Self.dividerName)")
-        divider = Self.makeDivider()
+        if !Self.usesMenuBarAgent {
+            NSStatusBar.system.removeStatusItem(divider)
+            UserDefaults.standard.set(1.0, forKey: "NSStatusItem Preferred Position \(Self.dividerName)")
+            divider = Self.makeDivider()
+        }
         setHiding(true)
         try? await Task.sleep(for: .milliseconds(500))
         await refresh()
         isBusy = false
 
-        let left = items.filter { $0.isMovable && $0.placement == .visible }.map(\.key)
-        Self.log.notice("tuck all: \(left.count, privacy: .public) items still visible after moving the divider")
-        for key in left {
-            guard let item = items.first(where: { $0.key == key }), item.isMovable, item.placement == .visible else { continue }
+        Self.log.notice("tuck all: \(self.tuckableCount, privacy: .public) items still visible after moving the divider")
+        // Rescanned after every move: on macOS 27 each tucked item frees room, and the next item
+        // folded behind the overflow arrow may move into the menu bar. Capped in case one won't go.
+        var tried: Set<String> = []
+        while let item = items.first(where: { $0.isMovable && $0.placement == .visible && !tried.contains($0.key) }) {
+            tried.insert(item.key)
             await move(item, to: .notch)
             if lastError != nil { break }
         }
@@ -81,6 +86,7 @@ extension MenuBarManager {
             }
             item = fresh
         }
+        if Self.usesMenuBarAgent { return await pressWithOverflow(item) }
         guard let element = elements[item.id] else { return }
         let alwaysHidden = item.placement == .alwaysHidden
         guard alwaysHidden || (item.placement == .hidden && isHidingSection), let id = item.windowID else {
@@ -99,14 +105,19 @@ extension MenuBarManager {
             try? await Task.sleep(for: .milliseconds(300))
         }
         await click(item, element: element)
-        // Some apps take about a second to show their menu; re-hiding before it appears would
-        // pull the item out from under it.
-        let clicked = Date()
-        while !Self.isAnyMenuOpen(), Date().timeIntervalSince(clicked) < 1.5 { try? await Task.sleep(for: .milliseconds(100)) }
-        // Any app's menu counts, so cap the wait in case one stays open for good.
-        let deadline = Date().addingTimeInterval(60)
-        while Self.isAnyMenuOpen(), Date() < deadline { try? await Task.sleep(for: .milliseconds(300)) }
+        await waitForMenuToClose()
         applyHiding()
+    }
+
+    /// Some apps take about a second to show their menu; re-hiding before it appears would pull
+    /// the item out from under it. Any app's menu counts, so the wait is capped in case one stays
+    /// open for good. With `pid`, only that app's menus count: on macOS 27 the overflow arrow
+    /// briefly puts up a window on the same level.
+    func waitForMenuToClose(ownedBy pid: pid_t? = nil) async {
+        let clicked = Date()
+        while !Self.isAnyMenuOpen(ownedBy: pid), Date().timeIntervalSince(clicked) < 1.5 { try? await Task.sleep(for: .milliseconds(100)) }
+        let deadline = Date().addingTimeInterval(60)
+        while Self.isAnyMenuOpen(ownedBy: pid), Date() < deadline { try? await Task.sleep(for: .milliseconds(300)) }
     }
 
     /// Ice's routed click: events addressed to the item's window, so the cursor stays put and an
@@ -124,7 +135,7 @@ extension MenuBarManager {
     /// Moves an item into the menu bar (right of the divider), the notch (between the dividers)
     /// or the always-hidden section (left of the always-hidden divider).
     func move(_ item: MenuBarItem, to section: MenuBarSection) async {
-        guard isTrusted, item.isMovable, let id = item.windowID, section != item.section else { return }
+        guard isTrusted, item.isMovable, section != item.section, Self.usesMenuBarAgent || item.windowID != nil else { return }
         guard !isBusy, !isPressing else {
             lastError = "Another menu bar change is still running. Try again in a moment."
             return
@@ -132,6 +143,19 @@ extension MenuBarManager {
         isBusy = true
         lastError = nil
         defer { isBusy = false }
+        let moved = if Self.usesMenuBarAgent { await dragWithOverflow(item, to: section) } else { await windowMove(item, to: section) }
+        if !moved, lastError == nil {
+            lastError = "Couldn't move \(item.displayName). macOS only lets an item be dragged while it's drawn in the menu bar."
+        }
+        Self.log.notice("move \(item.displayName, privacy: .public) to \(String(describing: section), privacy: .public): \(moved ? "ok" : "failed", privacy: .public)")
+        applyHiding()
+        try? await Task.sleep(for: .milliseconds(300))
+        await refresh()
+    }
+
+    /// macOS 26 and earlier: a routed move to the item's window, then a real ⌘-drag.
+    private func windowMove(_ item: MenuBarItem, to section: MenuBarSection) async -> Bool {
+        guard let id = item.windowID else { return false }
         let (target, side): (CGWindowID?, MenuBarEventRouter.Side) = switch section {
         case .menuBar: (dividerWindowID, .right)
         case .notch: item.section == .alwaysHidden ? (alwaysHiddenWindowID, .right) : (dividerWindowID, .left)
@@ -147,13 +171,7 @@ extension MenuBarManager {
             Self.log.notice("routed move failed for \(item.displayName, privacy: .public); using the drag fallback")
             moved = side == .left ? await tuck(id) : await keepVisible(id)
         }
-        if !moved, lastError == nil {
-            lastError = "Couldn't move \(item.displayName). macOS only lets an item be dragged while it's drawn in the menu bar."
-        }
-        Self.log.notice("move \(id) to \(String(describing: section), privacy: .public): \(moved ? "ok" : "failed", privacy: .public)")
-        applyHiding()
-        try? await Task.sleep(for: .milliseconds(300))
-        await refresh()
+        return moved
     }
 
     /// Ice's window-routed move: works on undrawn items and leaves the cursor alone. The events
@@ -309,7 +327,12 @@ extension MenuBarManager {
     }
 
     static func open(_ element: AXUIElement) {
-        guard AXUIElementPerformAction(element, kAXPressAction as CFString) != .success,
+        // An app showing its menu often doesn't reply until the menu closes: "cannot complete"
+        // means the press arrived, and clicking again would close the menu. The short timeout
+        // keeps NotchHub from waiting on that reply.
+        AXUIElementSetMessagingTimeout(element, 0.3)
+        let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
+        guard result != .success, result != .cannotComplete,
               let frame = frame(of: element), frame.minX >= 0 else { return }  // off-screen: a real click would hit something else
         let restore = CGEvent(source: nil)?.location
         click(at: CGPoint(x: frame.midX, y: frame.midY))

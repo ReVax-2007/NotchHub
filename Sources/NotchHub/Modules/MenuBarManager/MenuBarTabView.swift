@@ -114,7 +114,8 @@ struct MenuBarTabView: View {
                 manager.setHiding(!manager.isHidingSection)
             }
             .help(manager.isHidingSection ? "Show hidden items in the menu bar" : "Hide them again")
-            if !manager.canCaptureScreen {
+            // macOS 27 has no item windows to capture, so app icons stand in.
+            if !manager.canCaptureScreen, !MenuBarManager.usesMenuBarAgent {
                 IconButton(symbol: "photo", label: "Show real menu bar icons (needs Screen Recording)") { manager.requestScreenCapture() }
             }
             LayoutsMenu()
@@ -257,14 +258,14 @@ private struct MenuBarItemTile: View {
             if item.isMovable {
                 if item.section != .menuBar { Button("Keep in Menu Bar") { move(.menuBar) } }
                 if item.section != .notch { Button("Tuck into Notch") { move(.notch) } }
-                if item.section != .alwaysHidden { Button("Always Hide") { move(.alwaysHidden) } }
+                if MenuBarManager.supportsAlwaysHidden, item.section != .alwaysHidden { Button("Always Hide") { move(.alwaysHidden) } }
             }
         }
         .contextMenu {
             if item.isMovable {
                 if item.section != .menuBar { Button("Keep in Menu Bar") { move(.menuBar) } }
                 if item.section != .notch { Button("Tuck into Notch") { move(.notch) } }
-                if item.section != .alwaysHidden { Button("Always Hide") { move(.alwaysHidden) } }
+                if MenuBarManager.supportsAlwaysHidden, item.section != .alwaysHidden { Button("Always Hide") { move(.alwaysHidden) } }
             } else {
                 Text("macOS keeps this item in the menu bar")
             }

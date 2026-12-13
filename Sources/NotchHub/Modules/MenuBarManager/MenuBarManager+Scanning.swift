@@ -38,16 +38,35 @@ extension MenuBarManager {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let notch = Self.notchRange
 
-        let windows = Self.statusWindows()
+        // macOS 27: items have no windows, and items folded behind the overflow arrow aren't in
+        // the Accessibility tree until it's expanded. MenuBarAgent's own children are Apple's
+        // fixed items (clock, Control Center…) and the arrow, none of which can be moved.
+        let agent = Self.usesMenuBarAgent
+        var refold = false
+        let dividerLength = divider.length
+        if agent {
+            refold = Self.setOverflow(expanded: true) == false
+            // Stretched, the divider is drawn in the expanded overflow too, filling the room the
+            // folded items need. Short, every item is drawn; it goes back before the arrow folds.
+            divider.length = NSStatusItem.variableLength
+            try? await Task.sleep(for: Self.overflowSettleTime)
+        }
+        let windows = agent ? [] : Self.statusWindows()
         self.windows = windows
         // Every app may own status items whoever hosts their windows, so ask each one over AX.
-        let pids = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
-        let scanned = await Task.detached { Self.scanAccessibility(pids: pids) }.value
+        let pids = Set(NSWorkspace.shared.runningApplications
+            .filter { !agent || $0.bundleIdentifier != Self.menuBarAgentBundle }.map(\.processIdentifier))
+        var scanned = await Task.detached { Self.scanAccessibility(pids: pids) }.value
+        let overflowMinX = agent ? Self.overflowButton().flatMap { Self.frame(of: $0) }?.minX : nil
+        divider.length = dividerLength
+        if refold { Self.setOverflow(expanded: false) }
+        // MenuBarAgent parks items it doesn't draw below the menu bar.
+        if agent { scanned = scanned.filter { $0.frame.minY < Self.menuBarHeight } }
         let images = canCaptureScreen ? await Self.capture(windowIDs: windows.map(\.id)) : [:]
 
         dividerFrame = scanned.first { $0.pid == ownPID && $0.title == Self.dividerTitle }?.frame
         dividerWindowID = dividerFrame.flatMap { MenuBarLayout.matchWindow(frame: $0, in: windows) }?.id ?? dividerWindowID
-        alwaysHiddenFrame = scanned.first { $0.pid == ownPID && $0.title == Self.alwaysHiddenTitle }?.frame
+        alwaysHiddenFrame = agent ? nil : scanned.first { $0.pid == ownPID && $0.title == Self.alwaysHiddenTitle }?.frame
         alwaysHiddenWindowID = alwaysHiddenFrame.flatMap { MenuBarLayout.matchWindow(frame: $0, in: windows) }?.id
             ?? alwaysHiddenWindowID
         let others = scanned.filter { $0.pid != ownPID }
@@ -71,7 +90,7 @@ extension MenuBarManager {
                 image: window.flatMap { images[$0.id] }.map { NSImage(cgImage: $0, size: s.frame.size) },
                 placement: MenuBarLayout.placement(minX: s.frame.minX, maxX: s.frame.maxX,
                                                    dividerMinX: dividerFrame?.minX, notch: notch,
-                                                   alwaysHiddenMinX: alwaysHiddenFrame?.minX),
+                                                   alwaysHiddenMinX: alwaysHiddenFrame?.minX, overflowMinX: overflowMinX),
                 isMovable: !s.identifier.hasPrefix("com.apple.menuextra.clock")
                     && !s.identifier.hasPrefix("com.apple.menuextra.controlcenter"),
                 isSystem: isSystem)
@@ -80,6 +99,9 @@ extension MenuBarManager {
         elements = newElements
         Self.log.notice("scan: \(self.items.count) items from \(siblings.count) apps, \(images.count) images, divider \(self.dividerFrame.map { "x=\(Int($0.minX))" } ?? "not found", privacy: .public)")
     }
+
+    /// Taller than any menu bar, notched or not.
+    nonisolated static let menuBarHeight: CGFloat = 60
 
     /// Status-item windows sit on `kCGStatusWindowLevel`.
     static func statusWindows() -> [StatusWindow] {
@@ -95,11 +117,14 @@ extension MenuBarManager {
         }
     }
 
-    /// A pop-up menu from any app is on screen (its window sits on the pop-up menu level).
-    static func isAnyMenuOpen() -> Bool {
+    /// A pop-up menu from any app (or only `pid`'s) is on screen: its window sits on the pop-up
+    /// menu level.
+    static func isAnyMenuOpen(ownedBy pid: pid_t? = nil) -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }
         let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
-        return list.contains { $0[kCGWindowLayer as String] as? Int == menuLevel }
+        return list.contains {
+            $0[kCGWindowLayer as String] as? Int == menuLevel && (pid == nil || $0[kCGWindowOwnerPID as String] as? pid_t == pid)
+        }
     }
 
     struct ScannedItem: @unchecked Sendable {
