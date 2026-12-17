@@ -10,6 +10,10 @@
 #   VERSION=1.2.0       marketing version (default: the one in Resources/Info.plist)
 #   INSTALL=0           build only, don't copy to ~/Applications
 set -e
+# The Command Line Tools for macOS 27 lack SwiftUI's macro plugins; Xcode has them.
+if [ -z "$DEVELOPER_DIR" ] && [ -d /Applications/Xcode.app ]; then
+  export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
 cd "$(dirname "$0")/.."
 CONFIG="${CONFIG:-release}"
 swift build -c "$CONFIG"

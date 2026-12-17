@@ -78,32 +78,49 @@ extension MenuBarManager {
     }
 
     /// A real ⌘-drag, with the arrow expanded so the item is drawn and the divider at its natural
-    /// width so it's a drop target. Returns whether the item ended up in `section`.
+    /// width so it's a drop target. Returns whether the item ended up in `section`. A drag that
+    /// doesn't take is tried once more, slowly: a busy menu bar can miss a quick pick-up.
     func dragWithOverflow(_ item: MenuBarItem, to section: MenuBarSection) async -> Bool {
         guard section != .alwaysHidden else {
             lastError = "macOS 27 doesn't let apps keep items always hidden. Tuck it into the notch instead."
             return false
         }
-        Self.setOverflow(expanded: true)
-        divider.length = NSStatusItem.variableLength
-        try? await Task.sleep(for: Self.overflowSettleTime)
-        await refresh()
-        guard let start = current(item), let dividerFrame else {
-            Self.log.notice("drag \(item.displayName, privacy: .public): item or divider not drawn")
-            return false
-        }
-        let arrowEdge = Self.overflowButton().flatMap { Self.frame(of: $0) }?.maxX
-        let target = MenuBarLayout.overflowDropPoint(for: section, divider: dividerFrame, arrowMaxX: arrowEdge,
-                                                     others: items.filter { $0.isMovable && $0.id != start.id }.map(\.frame))
-        await Self.commandDrag(from: CGPoint(x: start.frame.midX, y: start.frame.midY), to: target)
-        // MenuBarAgent takes a moment to lay the bar out again, and the item can be missing
-        // from the tree until it has.
-        for _ in 0..<4 {
-            try? await Task.sleep(for: .milliseconds(300))
+        for slow in [false, true] {
+            Self.setOverflow(expanded: true)
+            divider.length = NSStatusItem.variableLength
+            try? await Task.sleep(for: Self.overflowSettleTime)
             await refresh()
-            if current(item)?.section == section { return true }
+            guard let start = current(item), let dividerFrame else {
+                Self.log.notice("drag \(item.displayName, privacy: .public): item or divider not drawn")
+                return false
+            }
+            if start.section == section { return true }
+            let arrow = Self.overflowButton().flatMap { Self.frame(of: $0) }
+            let target = MenuBarLayout.overflowDropPoint(for: section, divider: dividerFrame, arrowMaxX: arrow?.maxX,
+                                                         others: items.filter { $0.isMovable && $0.id != start.id }.map(\.frame))
+            Self.log.notice("""
+                drag \(start.displayName, privacy: .public)\(slow ? " (slow)" : "", privacy: .public): \
+                item \(Self.describe(start.frame), privacy: .public), divider \(Self.describe(dividerFrame), privacy: .public), \
+                arrow \(arrow.map(Self.describe) ?? "none", privacy: .public), drop x=\(Int(target.x)) y=\(Int(target.y))
+                """)
+            await Self.commandDrag(from: CGPoint(x: start.frame.midX, y: start.frame.midY), to: target, slow: slow)
+            // MenuBarAgent takes a moment to lay the bar out again, and the item can be missing
+            // from the tree until it has.
+            for _ in 0..<4 {
+                try? await Task.sleep(for: .milliseconds(300))
+                await refresh()
+                if current(item)?.section == section { return true }
+            }
+            Self.log.notice("""
+                drag \(start.displayName, privacy: .public): now \(self.current(item).map { Self.describe($0.frame) } ?? "not listed", privacy: .public), \
+                divider \(self.dividerFrame.map(Self.describe) ?? "not listed", privacy: .public)
+                """)
         }
         return false
+    }
+
+    nonisolated static func describe(_ frame: CGRect) -> String {
+        "x=\(Int(frame.minX))…\(Int(frame.maxX)) y=\(Int(frame.minY))"
     }
 }
 
@@ -124,3 +141,22 @@ extension MenuBarLayout {
             ?? CGPoint(x: divider.maxX - 3, y: divider.midY)
     }
 }
+
+#if DEBUG
+extension MenuBarManager {
+    /// Recreates layouts seen on other Macs: ⌘-drags the divider (arrow expanded) to `x`.
+    func debugDragDivider(to x: CGFloat, slow: Bool = false) async {
+        Self.setOverflow(expanded: true)
+        divider.length = NSStatusItem.variableLength
+        try? await Task.sleep(for: Self.overflowSettleTime)
+        await refresh()
+        guard let frame = dividerFrame else { return }
+        await Self.commandDrag(from: CGPoint(x: frame.midX, y: frame.midY), to: CGPoint(x: x, y: frame.midY), slow: slow)
+        try? await Task.sleep(for: .milliseconds(600))
+        applyHiding()
+        await refresh()
+        let arrow = Self.overflowButton().flatMap { Self.frame(of: $0) }
+        Self.log.notice("debug divider dragged from x=\(Int(frame.minX)) to \(Int(x)); now \(self.dividerFrame.map { "x=\(Int($0.minX))" } ?? "-", privacy: .public) arrow \(arrow.map { "x=\(Int($0.minX))" } ?? "-", privacy: .public)")
+    }
+}
+#endif

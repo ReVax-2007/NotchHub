@@ -97,7 +97,7 @@ extension MenuBarManager {
         }
         .sorted { $0.frame.minX < $1.frame.minX }
         elements = newElements
-        Self.log.notice("scan: \(self.items.count) items from \(siblings.count) apps, \(images.count) images, divider \(self.dividerFrame.map { "x=\(Int($0.minX))" } ?? "not found", privacy: .public)")
+        Self.log.notice("scan: \(self.items.count) items from \(siblings.count) apps, \(images.count) images, divider \(self.dividerFrame.map { "x=\(Int($0.minX))" } ?? "not found", privacy: .public)\(agent ? ", arrow \(overflowMinX.map { "x=\(Int($0))" } ?? "none")" : "", privacy: .public)")
     }
 
     /// Taller than any menu bar, notched or not.

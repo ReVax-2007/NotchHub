@@ -299,7 +299,9 @@ extension MenuBarManager {
 
     /// A real ⌘-drag through the HID event tap, with ⌘ actually held: on macOS 26 Control Center
     /// only rearranges items for a drag that hits a drawn item with the key down.
-    static func commandDrag(from start: CGPoint, to end: CGPoint) async {
+    /// `slow` holds the item longer before moving it, moves in smaller steps and waits before
+    /// letting go, for a menu bar that's slow to pick the item up.
+    static func commandDrag(from start: CGPoint, to end: CGPoint, slow: Bool = false) async {
         let source = CGEventSource(stateID: .hidSystemState)
         let restore = CGEvent(source: nil)?.location
         func mouse(_ type: CGEventType, _ point: CGPoint) {
@@ -313,12 +315,14 @@ extension MenuBarManager {
         mouse(.mouseMoved, start)
         try? await Task.sleep(for: .milliseconds(100))
         mouse(.leftMouseDown, start)
-        try? await Task.sleep(for: .milliseconds(300))
-        for step in 1...15 {
-            let t = CGFloat(step) / 15
+        try? await Task.sleep(for: .milliseconds(slow ? 700 : 300))
+        let steps = slow ? 40 : 15
+        for step in 1...steps {
+            let t = CGFloat(step) / CGFloat(steps)
             mouse(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * t, y: start.y))
-            try? await Task.sleep(for: .milliseconds(15))
+            try? await Task.sleep(for: .milliseconds(slow ? 25 : 15))
         }
+        if slow { try? await Task.sleep(for: .milliseconds(300)) }
         mouse(.leftMouseUp, end)
         try? await Task.sleep(for: .milliseconds(100))
         CGEvent(keyboardEventSource: source, virtualKey: 0x37, keyDown: false)?.post(tap: .cghidEventTap)

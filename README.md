@@ -229,7 +229,7 @@ macOS 27 draws the whole menu bar itself and folds items that don't fit behind i
 
 - **Hiding** folds the "In the notch" items behind macOS's arrow. While hiding, the `│` divider stretches to about a third of the screen: too wide to fit right of the notch, so it and everything left of it fold away. **Showing** expands the arrow, so the items appear left of the notch. Clicking macOS's arrow yourself does the same.
 - **Clicking a tile** expands the arrow, opens the item's menu, and folds the arrow again when the menu closes.
-- **Moving** items is a real ⌘-drag: the pointer moves for a moment, so keep the mouse still.
+- **Moving** items is a real ⌘-drag: the pointer moves for a moment, so keep the mouse still. A drag that doesn't take is tried once more, slowly; the log (`log show --predicate 'subsystem == "dev.notchhub.NotchHub" AND category == "menubar"'`) records where the item, divider and arrow were for each drag.
 - **Listing** items briefly expands the arrow, because macOS hides folded items from other apps until then.
 - **Not available:** the Always Hidden group (macOS shows every folded item when the arrow is expanded) and real pictures of items (macOS 27 gives them no windows to capture, so tiles show app icons).
 
@@ -546,6 +546,7 @@ Debug builds (`CONFIG=debug scripts/bundle.sh`) listen for the `dev.notchhub.deb
 | `"x\|divider"`, `"x\|show"`, `"x\|hide"` | Clicks the `│` divider, or shows or hides the hidden items. |
 | `"x\|dump"`, `"x\|state"` | Writes every menu bar item, or the tray's state, to the system log (subsystem `dev.notchhub.NotchHub`, category `debug`). |
 | `"x\|tuckall"` | Runs Tuck *N* into notch. |
+| `"x\|dragdivider\|<x>"`, `"x\|dragdivider\|<x>\|slow"` | ⌘-drags NotchHub's divider to *x* (arrow expanded), to recreate another Mac's layout. |
 | `"x\|ax\|<path>"`, `"x\|axpress\|<pid>\|<index>"` | Writes what Accessibility exposes about the menu bar (every app's status items and MenuBarAgent's children) to a file, or presses one of an app's items. For working out how a new macOS hosts status items. |
 
 Post it from any small Swift or Objective-C script with `DistributedNotificationCenter`. Read the output with `log show --last 1m --predicate 'subsystem == "dev.notchhub.NotchHub"'`.

@@ -9,6 +9,10 @@
 # In CI, use an App Store Connect API key instead: NOTARY_KEY (the .p8 contents), NOTARY_KEY_ID
 # and NOTARY_ISSUER.
 set -e
+# The Command Line Tools for macOS 27 lack SwiftUI's macro plugins; Xcode has them.
+if [ -z "$DEVELOPER_DIR" ] && [ -d /Applications/Xcode.app ]; then
+  export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
 cd "$(dirname "$0")/.."
 INSTALL=0 scripts/bundle.sh
 
