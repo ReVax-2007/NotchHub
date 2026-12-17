@@ -45,6 +45,14 @@ struct ClaudeCredentialToolTests {
         #expect(ClaudeCredentials.secret(fromToolOutput: Data()) == nil)
     }
 
+    @Test func findsSuffixedKeychainItems() {
+        #expect(ClaudeCredentials.isCredentialsService("Claude Code-credentials"))
+        #expect(ClaudeCredentials.isCredentialsService("Claude Code-credentials-1a2b3c4d"))
+        #expect(!ClaudeCredentials.isCredentialsService("Claude Code-write-check"))
+        #expect(!ClaudeCredentials.isCredentialsService("Claude Safe Storage"))
+        #expect(!ClaudeCredentials.isCredentialsService(nil))
+    }
+
     @Test func refusalsAreTold() {
         #expect(ClaudeCredentials.failure(forExitStatus: 128) == .denied)
         #expect(ClaudeCredentials.failure(forExitStatus: 51) == .denied)

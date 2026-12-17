@@ -31,7 +31,9 @@ enum ClaudeLimitsParser {
     }
 }
 
-/// Claude Code's own sign-in, from the keychain item it keeps ("Claude Code-credentials").
+/// Claude Code's own sign-in, from the keychain item it keeps ("Claude Code-credentials", with a
+/// suffix when it runs with a custom config folder), or from `~/.claude/.credentials.json`
+/// where it keeps the sign-in in a file instead.
 /// NotchHub never refreshes the token: a refresh rotates Claude Code's sign-in and could log it
 /// out. An expired token just means falling back to the local estimate until Claude Code renews it.
 ///
@@ -46,37 +48,58 @@ enum ClaudeCredentials {
 
     enum Failure: Error, Equatable { case denied, unavailable }
 
-    /// Every stored copy, newest first.
+    /// Every stored copy: keychain copies newest first, then the credentials file.
     static func stored() -> Result<[Data], Failure> {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return .failure(.unavailable) }
-        // Attributes only: listing the copies needs no keychain access.
+        var result: [Data] = []
+        for item in keychainItems() {
+            switch read(service: item.service, account: item.account) {
+            case .success(let data): result.append(data)
+            case .failure(.denied): return .failure(.denied)
+            case .failure(.unavailable): continue  // e.g. right after wake, when the keychain is still locked
+            }
+        }
+        if let file = try? Data(contentsOf: credentialsFile) { result.append(file) }
+        if result.isEmpty { ClaudeLimitsClient.log.notice("no Claude Code sign-in in the keychain or \(credentialsFile.path, privacy: .public)") }
+        return result.isEmpty ? .failure(.unavailable) : .success(result)
+    }
+
+    static var credentialsFile: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/.credentials.json")
+    }
+
+    /// Claude Code's keychain items, newest first. Attributes only: listing needs no keychain access.
+    private static func keychainItems() -> [(service: String, account: String)] {
         let listQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecClass as String: kSecClassGenericPassword,
             kSecMatchLimit as String: kSecMatchLimitAll, kSecReturnAttributes as String: true,
         ]
         var listed: CFTypeRef?
         let listStatus = SecItemCopyMatching(listQuery as CFDictionary, &listed)
         guard listStatus == errSecSuccess, let items = listed as? [[String: Any]] else {
             ClaudeLimitsClient.log.notice("keychain list failed: \(listStatus, privacy: .public)")
-            return .failure(.unavailable)
+            return []
         }
-        let accounts = items
+        let found = items
+            .filter { isCredentialsService($0[kSecAttrService as String] as? String) }
             .sorted { ($0[kSecAttrModificationDate as String] as? Date ?? .distantPast) > ($1[kSecAttrModificationDate as String] as? Date ?? .distantPast) }
-            .compactMap { $0[kSecAttrAccount as String] as? String }
-
-        var result: [Data] = []
-        for account in accounts {
-            switch read(account: account) {
-            case .success(let data): result.append(data)
-            case .failure(.denied): return .failure(.denied)
-            case .failure(.unavailable): continue  // e.g. right after wake, when the keychain is still locked
+            .compactMap { item -> (String, String)? in
+                guard let service = item[kSecAttrService as String] as? String,
+                      let account = item[kSecAttrAccount as String] as? String else { return nil }
+                return (service, account)
             }
-        }
-        return result.isEmpty ? .failure(.unavailable) : .success(result)
+        ClaudeLimitsClient.log.notice("found \(found.count, privacy: .public) Claude Code keychain items: \(found.map(\.0).joined(separator: ", "), privacy: .public)")
+        return found
+    }
+
+    /// "Claude Code-credentials", or that name with a suffix ("Claude Code-credentials-1a2b3c4d").
+    static func isCredentialsService(_ name: String?) -> Bool {
+        guard let name else { return false }
+        return name == service || name.hasPrefix(service + "-")
     }
 
     /// One copy's secret, through `security find-generic-password -w`. Nothing it prints is logged.
-    private static func read(account: String) -> Result<Data, Failure> {
+    private static func read(service: String, account: String) -> Result<Data, Failure> {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = ["find-generic-password", "-s", service, "-a", account, "-w"]
